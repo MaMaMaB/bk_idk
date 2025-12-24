@@ -51,7 +51,6 @@ enum
 	MB_LOG_CHNL_NUM,
 };
 
-
 #define CHNL_STATE_MASK			0xF
 #define CHNL_STATE_COM_FAIL		0x1		/* cmd NO target app, it is an ACK bit to peer CPU. */
 

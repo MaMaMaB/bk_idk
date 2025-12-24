@@ -182,7 +182,6 @@ typedef struct {
 } FIL;
 
 
-
 /* Directory object structure (DIR) */
 
 typedef struct {

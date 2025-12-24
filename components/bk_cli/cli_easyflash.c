@@ -19,6 +19,89 @@ int g_ef_value1 = 0;
 char g_ef_value2[EF_MAX_VALUE_SIZE] = {0};
 test_data_t g_ef_value3;
 
+// myMqtt资源数据
+myMqtt_data_t g_ef_myMqtt_res[EF_MAX_MYMQTT_DATA_NUM] = {0};
+
+void myMqtt_easyflash_cmd(char *cmd)
+{
+    int ret = 0;
+
+    if(os_strcmp(cmd, "read") == 0) {// 读取
+        bk_printf("easyflashtest read\r\n");
+
+        ret = bk_get_env_enhance(EF_KEY3, &g_ef_myMqtt_res, sizeof(g_ef_myMqtt_res));
+        if(ret > 0){
+            bk_printf("res_id, res_ver get value: \r\n");
+            for(int i = 0; i < EF_MAX_MYMQTT_DATA_NUM; i++) {
+                bk_printf("%d, %s\r\n", g_ef_myMqtt_res[i].id, g_ef_myMqtt_res[i].version);
+            }
+        } else {
+            bk_printf("res_id, res_ver get fail: %d\r\n", ret);
+        }
+    } else if(os_strcmp(cmd, "write") == 0) {// 写入
+        bk_printf("easyflashtest write\r\n");
+
+        // for(int i = 0; i < EF_MAX_MYMQTT_DATA_NUM; i++) {// 测试用写入数据
+        //     g_ef_myMqtt_res[i].id = i;
+        //     snprintf(g_ef_myMqtt_res[i].version, sizeof(g_ef_myMqtt_res[i].version), "10201218%d", i);
+        // }
+        // bk_printf("g_ef_myMqtt_res[0].version: %d\r\n", sizeof(g_ef_myMqtt_res[0].version));
+
+        ret = bk_set_env_enhance(EF_KEY3, (const void *)&g_ef_myMqtt_res, sizeof(g_ef_myMqtt_res));
+        if(EF_NO_ERR == ret){
+            bk_printf("res_id, res_ver set value success\r\n");
+        } else {
+            bk_printf("res_id, res_ver set fail: %d\r\n", ret);
+        }
+
+        // 读出检查
+        ret = bk_get_env_enhance(EF_KEY3, &g_ef_myMqtt_res, sizeof(g_ef_myMqtt_res));
+        if(ret > 0){
+            bk_printf("res_id, res_ver get value: \r\n");
+            for(int i = 0; i < EF_MAX_MYMQTT_DATA_NUM; i++) {
+                bk_printf("%d, %s\r\n", g_ef_myMqtt_res[i].id, g_ef_myMqtt_res[i].version);
+            }
+        } else {
+            bk_printf("res_id, res_ver get fail: %d\r\n", ret);
+        }
+    } else if(os_strcmp(cmd, "del") == 0) {// 删除
+        bk_printf("easyflashtest del [key]\r\n");
+
+        for(int i = 0; i < EF_MAX_MYMQTT_DATA_NUM; i++) {// 清空数据
+            g_ef_myMqtt_res[i].id = 0;
+            memset(g_ef_myMqtt_res[i].version, 0, sizeof(g_ef_myMqtt_res[i].version));
+        }
+
+        // ret = bk_set_env_enhance(EF_KEY3, NULL, 0);// 删除key
+        // if(ret > 0){
+        //     bk_printf("res_id, res_ver set value success\r\n");
+        // } else {
+        //     bk_printf("res_id, res_ver set fail: %d\r\n", ret);
+        // }
+
+        // 不删除，仅全部写0
+        ret = bk_set_env_enhance(EF_KEY3, (const void *)&g_ef_myMqtt_res, sizeof(g_ef_myMqtt_res));
+        if(EF_NO_ERR == ret){
+            bk_printf("res_id, res_ver set value success\r\n");
+        } else {
+            bk_printf("res_id, res_ver set fail: %d\r\n", ret);
+        }
+
+        // 读出检查
+        ret = bk_get_env_enhance(EF_KEY3, &g_ef_myMqtt_res, sizeof(g_ef_myMqtt_res));
+        if(ret > 0){
+            bk_printf("res_id, res_ver get value: \r\n");
+            for(int i = 0; i < EF_MAX_MYMQTT_DATA_NUM; i++) {
+                bk_printf("%d, %s\r\n", g_ef_myMqtt_res[i].id, g_ef_myMqtt_res[i].version);
+            }
+        } else {
+            bk_printf("res_id, res_ver get fail: %d\r\n", ret);
+        }
+    } else {
+        bk_printf("easyflashtest err\r\n");
+    }
+}
+
 static void cli_easyflash_help(void)
 {
     bk_printf("easyflashtest read\r\n");
@@ -115,6 +198,15 @@ static void cli_easyflash_cmd(char *pcWriteBuffer, int xWriteBufferLen, int argc
             else
                 bk_printf("key3 del fail\r\n");
         }
+    }
+    else if (os_strcmp(argv[1], "mqtt_read") == 0) {// 串口测试读取myMqtt资源数据 MB
+        myMqtt_easyflash_cmd("read");
+    }
+    else if (os_strcmp(argv[1], "mqtt_write") == 0) {// 串口测试写入myMqtt资源数据 MB
+        myMqtt_easyflash_cmd("write");
+    }
+    else if (os_strcmp(argv[1], "mqtt_del") == 0) {// 串口测试删除myMqtt资源数据 MB
+        myMqtt_easyflash_cmd("del");
     }
 #elif CONFIG_EASY_FLASH_V3
     if (os_strcmp(argv[1], "read") == 0) {

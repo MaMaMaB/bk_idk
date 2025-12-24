@@ -1954,7 +1954,7 @@ int bk_webclient_post(bk_webclient_input_t *input) {
 		ret = -1;
 		goto __exit;
 	}
-
+    BK_LOGI(TAG,"%s %d\n", __func__, __LINE__);
 	BK_LOGI(TAG,"webclient post response data: \n");
 	do
 	{
@@ -2216,7 +2216,7 @@ int test_http_post_case1(void)
         ret = -1;
         goto __exit;
     }
-
+    BK_LOGI(TAG,"%s %d\n", __func__, __LINE__);
     BK_LOGI(TAG,"webclient post response data: \n");
     do
     {
@@ -2433,5 +2433,6 @@ int test_http(void) {
     return ret;
 }
 
-#endif
+#endif
+
 #endif

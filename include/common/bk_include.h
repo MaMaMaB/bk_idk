@@ -1,3 +1,11 @@
+/*
+ * @Author: MB 790220273@qq.com
+ * @Date: 2025-09-09 11:01:38
+ * @LastEditors: MB 790220273@qq.com
+ * @LastEditTime: 2025-10-21 10:23:49
+ * @FilePath: /bk_aidk/bk_avdk/bk_idk/include/common/bk_include.h
+ * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
+ */
 // Copyright 2020-2021 Beken
 //
 // Licensed under the Apache License, Version 2.0 (the "License");

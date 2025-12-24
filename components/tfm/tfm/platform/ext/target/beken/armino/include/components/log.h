@@ -77,7 +77,7 @@ extern "C" {
 #ifdef CFG_LOG_LEVEL
 #define LOG_LEVEL         CFG_LOG_LEVEL
 #else
-#define LOG_LEVEL         BK_LOG_INFO
+#define LOG_LEVEL         BK_LOG_DEBUG
 #endif
 
 #define BK_LOG_FORMAT(letter, format)  LOG_COLOR_ ## letter #letter " (%d) %s: " format  LOG_RESET_COLOR

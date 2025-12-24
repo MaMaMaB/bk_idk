@@ -35,6 +35,17 @@
 #include <components/system.h>
 #include <bk_rom_md5.h>
 
+#include <cJSON.h> // MB 20250903
+
+typedef struct{
+    cJSON *id;
+    cJSON *keywords;
+    cJSON *type;
+    cJSON *url;
+    cJSON *version;
+    cJSON *bgMusic;
+}mqtt_res_t;
+
 #define TAG "HTTPS"
 
 static void bk_hex_dump(char *s, int length)
@@ -1625,28 +1636,36 @@ bk_err_t https_test_event_cb(bk_http_client_event_t *evt)
 {
 	switch (evt->event_id) {
 	case HTTP_EVENT_ERROR:
-		BK_LOGE(TAG, "HTTPS_EVENT_ERROR\r\n");
+		// BK_LOGE(TAG, "HTTPS_EVENT_ERROR\r\n");
+		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_ERROR\r\n", __func__, __LINE__);
 		break;
 	case HTTP_EVENT_ON_CONNECTED:
-		BK_LOGI(TAG, "HTTPS_EVENT_ON_CONNECTED\r\n");
+		// BK_LOGI(TAG, "HTTPS_EVENT_ON_CONNECTED\r\n");
+		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_ON_CONNECTED\r\n", __func__, __LINE__);
 		break;
 	case HTTP_EVENT_HEADER_SENT:
-		BK_LOGI(TAG, "HTTPS_EVENT_HEADER_SENT\r\n");
+		// BK_LOGI(TAG, "HTTPS_EVENT_HEADER_SENT\r\n");
+		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_HEADER_SENT\r\n", __func__, __LINE__);
 		break;
 	case HTTP_EVENT_ON_HEADER:
-		BK_LOGI(TAG, "HTTPS_EVENT_ON_HEADER\r\n");
+		// BK_LOGI(TAG, "HTTPS_EVENT_ON_HEADER\r\n");
+		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_ON_HEADER\r\n", __func__, __LINE__);
 		break;
-	case HTTP_EVENT_ON_DATA:
+	case HTTP_EVENT_ON_DATA:// 下载用到的分支
 		//do something: evt->data, evt->data_len
-		BK_LOGD(TAG, "HTTP_EVENT_ON_DATA, length:%d\r\n", evt->data_len);
+		// BK_LOGI(TAG, "HTTP_EVENT_ON_DATA, length:%d\r\n", evt->data_len);
+		BK_LOGI(TAG, "%s, %d-HTTP_EVENT_ON_DATA: length-%d \r\n", __func__, __LINE__, evt->data_len);
+
+		
 		break;
 	case HTTP_EVENT_ON_FINISH:
-		BK_LOGI(TAG, "HTTPS_EVENT_ON_FINISH\r\n");
+		// BK_LOGI(TAG, "HTTPS_EVENT_ON_FINISH\r\n");
+		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_ON_FINISH\r\n", __func__, __LINE__);
 		break;
 	case HTTP_EVENT_DISCONNECTED:
-		BK_LOGI(TAG, "HTTPS_EVENT_DISCONNECTED\r\n");
+		// BK_LOGI(TAG, "HTTPS_EVENT_DISCONNECTED\r\n");
+		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_DISCONNECTED\r\n", __func__, __LINE__);
 		break;
-
 	}
 	return BK_OK;
 }
@@ -1680,5 +1699,95 @@ int https_test_download_task(bk_http_input_t *input)
 
 	return err;
 }
+
+
+// 从接收到的消息中提取URL并下载
+void process_downloads_from_msg(mqtt_res_t *res) 
+{
+	int err;
+	int download_id = -1;
+    char download_url[256] = {0};
+
+	if (res == NULL) {
+        BK_LOGE(TAG, "mqtt_res_t is NULL\n");
+        return;
+    }
+
+	download_id = res->id->valueint;
+	if(res->type->valueint == 4) {
+        BK_LOGI(TAG, "Processing bgMusic download for ID %d\n", res->id->valueint);
+        snprintf(download_url, sizeof(download_url), "%s", res->bgMusic->valuestring);
+    } else if(res->type->valueint == 2) {
+        BK_LOGI(TAG, "Processing url download for ID %d\n", res->id->valueint);
+        snprintf(download_url, sizeof(download_url), "%s", res->url->valuestring);
+    } else {
+        BK_LOGI(TAG, "No download action for type %d\n", res->type->valueint);
+        return;
+    }
+    if (download_url == NULL) {
+        BK_LOGE(TAG, "download_url is not a valid string\n");
+        return;
+    }
+	// 打印当前下载信息
+	BK_LOGI(TAG, "%s, %d: %s\n", __func__, __LINE__, download_url);
+
+	// 准备HTTP请求参数
+	bk_http_input_t input = {
+		.url = download_url,					// 下载地址
+		.path = "/avi_res", 	   				// 指定下载路径
+		.event_handler = https_test_event_cb,  	// 使用已有的事件回调
+		.buffer_size = 5120,					// 设置合适的缓冲区大小
+		.buffer_size_tx = 5120,
+		.method = HTTP_METHOD_GET              	// 指定GET方法
+	};
+
+	// 调用下载接口
+	err = https_test_download_task(&input);
+	if (err != 0) {
+		BK_LOGE(TAG, "Download failed for item %d, error: %d\n", download_id, err);
+	} else {
+		BK_LOGI(TAG, "Download completed for item %d\n", download_id);
+	}
+
+}
+
+// void process_downloads_from_msg(cJSON *id, cJSON *download_url) 
+// {
+// 	// 校验下载地址合法性
+//     if (download_url == NULL) {
+//         BK_LOGE(TAG, "download_url is NULL\n");
+//         return;
+//     }
+//     if (!cJSON_IsString(download_url) || download_url->valuestring == NULL) {
+//         BK_LOGE(TAG, "download_url->valuestring is not a valid string\n");
+//         return;
+//     }
+
+// 	// 打印当前下载信息
+// 	BK_LOGI(TAG, "%s, %d: %s\n", __func__, __LINE__, download_url->valuestring);
+
+// 	// 赋值当前资源ID到全局变量
+// 	// g_current_res_id = id->valueint;
+
+// 	// 准备HTTP请求参数
+// 	bk_http_input_t input = {
+// 		.url = download_url->valuestring,		// 下载地址
+// 		.path = "/avi_res", 	   				// 指定下载路径
+// 		.event_handler = https_test_event_cb,  	// 使用已有的事件回调
+// 		.buffer_size = 5120,	//5120,  // 设置合适的缓冲区大小
+// 		.buffer_size_tx = 5120,
+// 		.method = HTTP_METHOD_GET              	// 指定GET方法
+// 	};
+
+// 	// 调用下载接口
+// 	int err = https_test_download_task(&input);
+// 	if (err != 0) {
+// 		BK_LOGE(TAG, "Download failed for item %d, error: %d\n", id->valueint, err);
+// 	} else {
+// 		BK_LOGI(TAG, "Download completed for item %d\n", id->valueint);
+// 	}
+
+// }
+
 
 #endif

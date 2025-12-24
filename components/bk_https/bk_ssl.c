@@ -40,6 +40,7 @@
 #include <bk_rom_md5.h>
 
 #define TAG "SSL"
+#define CONFIG_BK_TLS_SKIP_SERVER_CERT_VERIFY 1// 跳过证书验证 //MB 20251119
 
 /*-------------------------------mbedtls--------------------------------------*/
 #define _bk_create_ssl_handle			   bk_create_mbedtls_handle

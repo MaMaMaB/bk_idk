@@ -125,6 +125,7 @@ err_t sys_mbox_trypost(sys_mbox_t *mbox, void *msg)
    	{
       // could not post, queue must be full
       result = ERR_MEM;
+
 #if SYS_STATS
       lwip_stats.sys.mbox.err++;
 #endif /* SYS_STATS */

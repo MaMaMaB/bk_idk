@@ -1,0 +1,6 @@
+/home/mb/armino/bk_aidk/bk_avdk/bk_idk/tools/build_tools/part_table_tools/tempFiles/partitions_new.csv
+/home/mb/armino/bk_aidk/bk_avdk/bk_idk/tools/build_tools/part_table_tools/tempFiles/vendor_flash_partition.h
+/home/mb/armino/bk_aidk/bk_avdk/bk_idk/tools/build_tools/part_table_tools/tempFiles/partition_bk7256_ota_a_new.json
+/home/mb/armino/bk_aidk/projects/volc_rtc/config/bk7258/partitions.csv
+/home/mb/armino/bk_aidk/bk_avdk/bk_idk/tools/build_tools/part_table_tools/tempFiles/vendor_flash_new.c
+/home/mb/armino/bk_aidk/bk_avdk/bk_idk/tools/build_tools/part_table_tools/tempFiles/configuration_new.json

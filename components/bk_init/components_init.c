@@ -337,7 +337,7 @@ int components_init(void)
 #if (CONFIG_SYS_CPU0)
 	wdt_init();
 #endif
-
+	
 
 
 #if (CONFIG_TEMP_DETECT || CONFIG_VOLT_DETECT) && (CONFIG_SYS_CPU0)

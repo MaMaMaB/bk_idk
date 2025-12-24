@@ -136,75 +136,6 @@ static void bk_hex_dump(char *s, int length)
 		BK_RAW_LOGI(NULL, "\r\n");
 }
 
-static void parse_close_frame_payload(uint8_t *payload, int length) {
-
-    if (length < 2) {
-        BK_LOGE(TAG, "Invalid close frame payload length: %d\n", length);
-        return;
-    }
-
-    uint16_t status_code = (payload[0] << 8) | payload[1];
-    BK_LOGI(TAG, "Status Code: %d (0x%04X)\n", status_code, status_code);
-
-    switch (status_code) {
-        case 1000:
-            BK_LOGI(TAG, "Status Meaning: Normal closure\n");
-            break;
-        case 1001:
-            BK_LOGI(TAG, "Status Meaning: Going away\n");
-            break;
-        case 1002:
-            BK_LOGI(TAG, "Status Meaning: Protocol error\n");
-            break;
-        case 1003:
-            BK_LOGI(TAG, "Status Meaning: Unsupported data\n");
-            break;
-        case 1005:
-            BK_LOGI(TAG, "Status Meaning: No status received\n");
-            break;
-        case 1006:
-            BK_LOGI(TAG, "Status Meaning: Abnormal closure\n");
-            break;
-        case 1007:
-            BK_LOGI(TAG, "Status Meaning: Invalid frame payload data\n");
-            break;
-        case 1008:
-            BK_LOGI(TAG, "Status Meaning: Policy violation\n");
-            break;
-        case 1009:
-            BK_LOGI(TAG, "Status Meaning: Message too big\n");
-            break;
-        case 1010:
-            BK_LOGI(TAG, "Status Meaning: Mandatory extension\n");
-            break;
-        case 1011:
-            BK_LOGI(TAG, "Status Meaning: Internal server error\n");
-            break;
-        case 1015:
-            BK_LOGI(TAG, "Status Meaning: TLS handshake failure\n");
-            break;
-        default:
-            if (status_code >= 3000 && status_code <= 3999) {
-                BK_LOGI(TAG, "Status Meaning: Reserved for libraries and frameworks\n");
-            } else if (status_code >= 4000 && status_code <= 4999) {
-                BK_LOGI(TAG, "Status Meaning: Reserved for private use\n");
-            } else {
-                BK_LOGI(TAG, "Status Meaning: Unknown status code\n");
-            }
-            break;
-    }
-
-    if (length > 2) {
-        BK_LOGI(TAG, "Reason: ");
-        for (int i = 2; i < length; i++) {
-            BK_RAW_LOGI(NULL, "%c", payload[i]);
-        }
-        BK_RAW_LOGI(NULL, "\n");
-    } else {
-        BK_LOGI(TAG, "Reason: No reason provided\n");
-    }
-}
-
 static int _tcp_close(transport client)
 {
 	int ret = -1;
@@ -326,15 +257,6 @@ static int ws_read_payload(transport client, char *buffer, int len, int timeout_
 			buffer[i] = (buffer[i] ^ ws->frame_state.mask_key[i % 4]);
 		}
 	}
-	if (ws->frame_state.opcode == WS_TRANSPORT_OPCODES_CLOSE) {
-		// Print the payload when receiving a close frame
-		if (ws->frame_state.payload_len > 0 && ws->frame_state.payload_len <= len) {
-			parse_close_frame_payload((uint8_t*)buffer, ws->frame_state.payload_len);
-		} else {
-			BK_LOGI(TAG, "Received close frame without payload\r\n");
-		}
-	}
-
 	return rlen;
 }
 
@@ -816,7 +738,6 @@ static bk_err_t ws_disconnect(transport client)
 static int ws_connect(transport client, const char *host, int port, int timeout_ms)
 {
 	transport_ws_t *ws = client->ws_transport;
-	int len = 0;
 
 	if(ws_tcp_connect(client, host, port, timeout_ms) < 0) {
 		return BK_FAIL;
@@ -832,22 +753,7 @@ static int ws_connect(transport client, const char *host, int port, int timeout_
 
 	mbedtls_base64_encode(client_key, sizeof(client_key), &outlen, random_key, sizeof(random_key));
 
-	if(ws->authorization) {
-		len = snprintf(ws->buffer, WS_BUFFER_SIZE,
-						"GET %s HTTP/1.1\r\n"
-						"Connection: Upgrade\r\n"
-						"Host: %s:%d\r\n"
-						"Authorization: %s\r\n"
-						"Origin: http://%s\r\n"
-						"User-Agent: %s\r\n"
-						"Upgrade: websocket\r\n"
-						"Sec-WebSocket-Version: 13\r\n"
-						"Sec-WebSocket-Key: %s\r\n",
-						ws->path, host,
-						port, ws->authorization, host, user_agent_ptr,
-						client_key);
-	} else {
-		len = snprintf(ws->buffer, WS_BUFFER_SIZE,
+	int len = snprintf(ws->buffer, WS_BUFFER_SIZE,
 						"GET %s HTTP/1.1\r\n"
 						"Connection: Upgrade\r\n"
 						"Host: %s:%d\r\n"
@@ -859,7 +765,6 @@ static int ws_connect(transport client, const char *host, int port, int timeout_
 						ws->path,
 						host, port, host, user_agent_ptr,
 						client_key);
-	}
 	os_printf("http request:\r\n");
 	bk_hex_dump(ws->buffer, 200);
 
@@ -974,17 +879,17 @@ static int ws_poll_connection_closed(int *sockfd, int timeout_ms)
 				// socket is readable, but reads zero bytes -- connection cleanly closed by FIN flag
 				return 1;
 			}
-			BK_LOGW(TAG, "ws_poll_connection_closed: unexpected data readable on socket=%d\r\n", *sockfd);
+			BK_LOGW(TAG, "ws_poll_connection_closed: unexpected data readable on socket=%d", *sockfd);
 		} else if (FD_ISSET(*sockfd, &errset)) {
 			int sock_errno = 0;
 			uint32_t optlen = sizeof(sock_errno);
 			getsockopt(*sockfd, SOL_SOCKET, SO_ERROR, &sock_errno, &optlen);
-			BK_LOGD(TAG, "ws_poll_connection_closed select error %d, errno = %s, fd = %d\r\n", sock_errno, strerror(sock_errno), *sockfd);
+			BK_LOGD(TAG, "ws_poll_connection_closed select error %d, errno = %s, fd = %d", sock_errno, strerror(sock_errno), *sockfd);
 			if (sock_errno == ENOTCONN || sock_errno == ECONNRESET || sock_errno == ECONNABORTED) {
-				BK_LOGI(TAG, "ws_poll_connection_closed recv reset error %d, errno = %s, fd = %d\r\n", sock_errno, strerror(sock_errno), *sockfd);
+				BK_LOGI(TAG, "ws_poll_connection_closed recv reset error %d, errno = %s, fd = %d", sock_errno, strerror(sock_errno), *sockfd);
 				return 1;
 			}
-			BK_LOGE(TAG, "ws_poll_connection_closed: unexpected errno=%d on socket=%d\r\n", sock_errno, *sockfd);
+			BK_LOGE(TAG, "ws_poll_connection_closed: unexpected errno=%d on socket=%d", sock_errno, *sockfd);
 		}
 		return BK_FAIL;
 	}
@@ -999,11 +904,7 @@ static int ws_client_recv(transport client)
 	transport_ws_t *ws = client->ws_transport;
 	do {
 		BK_LOGD(TAG, "----------begin receive--------------\r\n");
-#if CONFIG_WEBSOCKET_FULL_SIZE
-		rlen = ws_read(client, client->rx_buffer + client->payload_offset, client->buffer_size - client->payload_offset, WEBSOCKET_NETWORK_TIMEOUT_MS);
-#else
 		rlen = ws_read(client, client->rx_buffer, client->buffer_size, WEBSOCKET_NETWORK_TIMEOUT_MS);
-#endif
 		if (rlen < 0) {
 			BK_LOGE(TAG, "Error read data\r\n");
 			return BK_FAIL;
@@ -1016,39 +917,17 @@ static int ws_client_recv(transport client)
 			BK_LOGE(TAG, "ws read timeouts\r\n");
 			return BK_OK;
 		}
-		client->payload_offset += rlen;
-#if CONFIG_WEBSOCKET_FULL_SIZE
-		if (client->payload_len >= client->buffer_size) {
-			if (client->payload_offset == client->buffer_size) { //If the size of the received packet exceeds the max length, the event shall be reported according to the max length.
-				bk_websocket_client_dispatch_event(client, WEBSOCKET_EVENT_DATA, client->rx_buffer, client->payload_offset, client->last_opcode);
-				client->payload_offset = 0;
-			}
-		}
-#else
 		bk_websocket_client_dispatch_event(client, WEBSOCKET_EVENT_DATA, client->rx_buffer, rlen, client->last_opcode);
-#endif
+		client->payload_offset += rlen;
 	} while (client->payload_offset < client->payload_len);
-#if CONFIG_WEBSOCKET_FULL_SIZE
-	if (client->payload_len < client->buffer_size)
-		bk_websocket_client_dispatch_event(client, WEBSOCKET_EVENT_DATA, client->rx_buffer, client->payload_offset, client->last_opcode);
-#endif
+	//BK_LOGE(TAG, "%s, len:%d\r\n", __func__, client->payload_len);
+
 	if (client->last_opcode == WS_TRANSPORT_OPCODES_PING) {
 		const char *data = (client->payload_len == 0) ? NULL : client->rx_buffer;
 		BK_LOGE(TAG, "Received ping, Sending PONG with payload len=%d\r\n", client->payload_len);
 		BK_LOGE(TAG, "----------sending pong packet----------\r\n");
-		int retry_count = 0;
-retry:
-		rlen = ws_write(client, WS_TRANSPORT_OPCODES_PONG | WS_TRANSPORT_OPCODES_FIN, WS_MASK, data, client->payload_len,
+		ws_write(client, WS_TRANSPORT_OPCODES_PONG | WS_TRANSPORT_OPCODES_FIN, WS_MASK, data, client->payload_len,
 								WEBSOCKET_NETWORK_TIMEOUT_MS);
-		if (rlen <= 0 && retry_count < 3) {
-			if (rlen == 0 && errno == EINPROGRESS) {
-				retry_count++;
-				BK_LOGE(TAG, "sending pong fail, rlen:%d errno:%d retry_count:%d\r\n", rlen, errno, retry_count);
-				goto retry;
-			}
-			else
-				BK_LOGE(TAG, "sending pong fail, rlen:%d errno:%d\r\n", rlen, errno);
-		}
 	} else if (client->last_opcode == WS_TRANSPORT_OPCODES_PONG) {
 		BK_LOGE(TAG, "Received pong frame, send ping success\r\n");
 		client->wait_for_pong_resp = false;
@@ -1056,8 +935,8 @@ retry:
 		BK_LOGE(TAG, "Received close frame\r\n");
 		client->state = WEBSOCKET_STATE_CLOSING;
 	} else if (client->last_opcode == WS_TRANSPORT_OPCODES_TEXT) {
-		BK_LOGE(TAG, "Received text frame[len=%d]: \r\n", client->payload_len);
-		//bk_hex_dump(client->rx_buffer, client->payload_len);
+		BK_LOGE(TAG, "Received text frame: \r\n");
+		bk_hex_dump(client->rx_buffer, client->payload_len);
 	}
 
 	return BK_OK;
@@ -1099,7 +978,7 @@ static bk_err_t websocket_client_destroy_config(transport client)
 	return BK_OK;
 }
 
-int websocket_client_send_with_opcode(transport client, ws_transport_opcodes_t opcode, const uint8_t *data, int len, int timeout)
+static int websocket_client_send_with_opcode(transport client, ws_transport_opcodes_t opcode, const uint8_t *data, int len, int timeout)
 {
 	int need_write = len;
 	int wlen = 0, widx = 0;
@@ -1166,12 +1045,10 @@ static void free_client(transport client)
 {
 
 	if(client==NULL)
-		return;
+		return ;
 
-	if (client->mutex)
-		rtos_deinit_mutex(&client->mutex);
+	rtos_deinit_mutex(&client->mutex);
 	client->mutex = NULL;
-
 	client->ws_event_handler = NULL;
 
 	if (client->tx_buffer)
@@ -1330,7 +1207,7 @@ static void websocket_client_task(beken_thread_arg_t *thread_param)
 			}
 			client->run = false;
 			client->state = WEBSOCKET_STATE_UNKNOW;
-			//bk_websocket_client_dispatch_event(client, WEBSOCKET_EVENT_CLOSED, NULL, 0, -1);
+			bk_websocket_client_dispatch_event(client, WEBSOCKET_EVENT_CLOSED, NULL, 0, -1);
 			break;
 		}
 	}
@@ -1401,7 +1278,7 @@ static bk_err_t websocket_client_set_uri(transport client, const char *uri)
 	http_parser_url_init(&puri);
 	int parser_status = http_parser_parse_url(uri, os_strlen(uri), 0, &puri);
 	if (parser_status != 0) {
-		BK_LOGE(TAG, "Error parse uri = %s\r\n", uri);
+		BK_LOGE(TAG, "Error parse uri = %s", uri);
 		return BK_FAIL;
 	}
 	if (NULL == (client->config = (websocket_config_t *)os_malloc(sizeof(websocket_config_t)))) {
@@ -1528,15 +1405,6 @@ transport websocket_client_init(const websocket_client_input_t *input)
 		free(client->ws_transport->path);
 		client->ws_transport->path = strdup("/");
 	}
-
-	if(input->authorization) {
-		if(client->ws_transport->authorization)
-		{
-			free(client->ws_transport->authorization);
-		}
-		client->ws_transport->authorization = strdup(input->authorization);
-	}
-
 	client->ws_transport->buffer = os_malloc(WS_BUFFER_SIZE + 1);
 	if (!client->ws_transport->buffer) {
 		BK_LOGE(TAG, "alloc ws_transport buffer fail\r\n");
@@ -1601,12 +1469,7 @@ transport websocket_client_init(const websocket_client_input_t *input)
 	return client;
 
 _websocket_init_fail:
-	//websocket_client_destroy(client);
-	if(websocket_client_destroy_config(client)) {
-		BK_LOGE(TAG, "client config already free\r\n");
-	}
-	free_client(client);
-
+	websocket_client_destroy(client);
 	return NULL;
 }
 

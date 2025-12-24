@@ -1,3 +1,11 @@
+/*
+ * @Author: MB 790220273@qq.com
+ * @Date: 2025-07-28 18:24:52
+ * @LastEditors: MB 790220273@qq.com
+ * @LastEditTime: 2025-09-26 15:33:58
+ * @FilePath: /bk_aidk/bk_avdk/bk_idk/components/key/key_adapter.h
+ * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
+ */
 /*************************************************************
  *
  * This is a part of the key Framework Library.
@@ -15,9 +23,15 @@ extern "C" {
 #include <stdint.h>
 #include <driver/hal/hal_gpio_types.h>
 
-#define KEY_GPIO_13   GPIO_13
-#define KEY_GPIO_12   GPIO_12
-#define KEY_GPIO_8    GPIO_8
+// #define KEY_GPIO_13   GPIO_13
+// #define KEY_GPIO_12   GPIO_12
+// #define KEY_GPIO_8    GPIO_8
+
+#define KEY_GPIO_28   GPIO_28   // VOLUME_DOWN  KEY1
+#define KEY_GPIO_29   GPIO_29   // VOLUME_UP    KEY2
+#define KEY_GPIO_33   GPIO_33   // NEXT_VIDEO   KEY3
+#define KEY_GPIO_34   GPIO_34   // PREV_VIDEO   KEY4
+#define KEY_GPIO_12   GPIO_12   // POWER_ON     KEY5
 
 #define LONG_RRESS_TIMR 3000  //long press wake up time
 
@@ -32,7 +46,12 @@ typedef enum {
     BRIGHTNESS_ADD,
     AI_AGENT_CONFIG,
     FACTORY_RESET,
-    AUDIO_BUF_APPEND
+    AUDIO_BUF_APPEND,
+    AUDIO_BUF_COMMIT,
+
+    NEXT_VIDEO,// MB 20250909
+    PREV_VIDEO,
+    PLAY_MODE_SWITCH,
 } key_event_t;
 
 typedef enum{

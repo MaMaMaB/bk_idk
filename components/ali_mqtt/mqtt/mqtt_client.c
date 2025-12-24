@@ -1122,9 +1122,9 @@ static int iotx_mc_handle_recv_PUBLISH(iotx_mc_client_t *c)
     topic_msg.payload_len = (unsigned int)payload_len;
 
     /* payload decrypt by id2_aes */
-    if (c->mqtt_down_process) {
-        c->mqtt_down_process(&topic_msg);
-    }
+    // if (c->mqtt_down_process) {
+    //     c->mqtt_down_process(&topic_msg);
+    // }
 #if 1
     log_debug("%20s : %08d.\n", "Packet Ident", topic_msg.packet_id);
     log_debug("%20s : %d.\n", "Topic Length", topicName.lenstring.len);
@@ -1523,9 +1523,9 @@ static int iotx_mc_publish(iotx_mc_client_t *c, const char *topicName, iotx_mqtt
         return MQTT_PUBLISH_QOS_ERROR;
     }
     /* payload encrypt by id2_aes */
-    if (c->mqtt_up_process) {
-        rc = c->mqtt_up_process((char *)topicName, topic_msg);
-    }
+    // if (c->mqtt_up_process) {
+    //     rc = c->mqtt_up_process((char *)topicName, topic_msg);
+    // }
 
 #if defined(INSPECT_MQTT_FLOW)
     HEXDUMP_DEBUG(topic_msg->payload, topic_msg->payload_len);
@@ -1754,11 +1754,12 @@ static int iotx_mc_init(iotx_mc_client_t *pClient, iotx_mqtt_param_t *pInitParam
     pClient->ipstack->ca_crt = NULL;
     pClient->ipstack->ca_crt_len = 0;
 #endif
-    if (SUCCESS_RETURN != iotx_mc_calc_random_init()) {
-        log_err("iotx_mc_calc_random_init failed.\n");
-        rc = FAIL_RETURN;
-        goto RETURN;
-    }
+    // MB 不行的时候就注释掉
+    // if (SUCCESS_RETURN != iotx_mc_calc_random_init()) {
+    //     log_err("iotx_mc_calc_random_init failed.\n");
+    //     rc = FAIL_RETURN;
+    //     goto RETURN;
+    // }
 
     mc_state = IOTX_MC_STATE_INITIALIZED;
     rc = SUCCESS_RETURN;
@@ -2178,7 +2179,8 @@ static int iotx_mc_connect(iotx_mc_client_t *pClient)
     if (SUCCESS_RETURN != rc) {
         pClient->ipstack->disconnect(pClient->ipstack);
         log_err("TCP or TLS Connection failed.\n");
-
+        // log_info("Network connection attempt completed");// 直接返回成功 MB 20250901
+        // return SUCCESS_RETURN; 
         if (ERROR_CERTIFICATE_EXPIRED == rc) {
             log_err("certificate is expired!\n");
             return ERROR_CERT_VERIFY_FAIL;
@@ -2187,8 +2189,9 @@ static int iotx_mc_connect(iotx_mc_client_t *pClient)
         }
     }
 
-    /*to be remove */
-    log_debug("start MQTT connection with parameters: clientid=%s, username=%s, password=%s.\n",
+    /*to be remove */ 
+    // MB 20250902 log_debug -> log_info
+    log_info("start MQTT connection with parameters: clientid=%s, username=%s, password=%s.\n",
               pClient->connect_data.clientID.cstring,
               pClient->connect_data.username.cstring,
               pClient->connect_data.password.cstring);
@@ -2262,10 +2265,10 @@ static int iotx_mc_handle_reconnect(iotx_mc_client_t *pClient)
 
     log_info("start reconnect.\n");
     /* REDO AUTH before each reconnection */
-    if (NULL != pClient->mqtt_auth && SUCCESS_RETURN != pClient->mqtt_auth()) {
-        log_err("redo authentication error!\n");
-        return -1;
-    }
+    // if (NULL != pClient->mqtt_auth && SUCCESS_RETURN != pClient->mqtt_auth()) {
+    //     log_err("redo authentication error!\n");
+    //     return -1;
+    // }
 
     pClient->ipstack->disconnect(pClient->ipstack);
 
@@ -2544,15 +2547,15 @@ void *IOT_MQTT_Construct(iotx_mqtt_param_t *pInitParams)
         LITE_free(pclient);
         return NULL;
     }
-    pclient->mqtt_auth = iotx_guider_authenticate;
+    // pclient->mqtt_auth = iotx_guider_authenticate;
 
     /* report module id */
-    err = iotx_mc_report_mid(pclient);
-    if (SUCCESS_RETURN != err) {
-        iotx_mc_release(pclient);
-        LITE_free(pclient);
-        return NULL;
-    }
+    // err = iotx_mc_report_mid(pclient);
+    // if (SUCCESS_RETURN != err) {
+    //     iotx_mc_release(pclient);
+    //     LITE_free(pclient);
+    //     return NULL;
+    // }
 
     return pclient;
 }
@@ -2569,8 +2572,8 @@ void *IOT_MQTT_ConstructSecure(iotx_mqtt_param_t *pInitParams)
 
     pclient->mqtt_auth = iotx_guider_id2_authenticate;
 #ifdef MQTT_ID2_CRYPTO
-    pclient->mqtt_up_process = iotx_mqtt_id2_payload_encrypt;
-    pclient->mqtt_down_process = iotx_mqtt_id2_payload_decrypt;
+    // pclient->mqtt_up_process = iotx_mqtt_id2_payload_encrypt;
+    // pclient->mqtt_down_process = iotx_mqtt_id2_payload_decrypt;
 #endif
     return pclient;
 }

@@ -46,8 +46,8 @@
 #define LOW_CAPACITY_THRESHOLD            20
 #define FULL_CAPACITY_THRESHOLD           95
 
-#define GPIO_CHARGE      GPIO_51  // GPIO for charging state
-#define GPIO_FULL        GPIO_26  // GPIO for fully charged state
+#define GPIO_CHARGE      GPIO_27//GPIO_51  // GPIO for charging state
+#define GPIO_FULL        GPIO_32//GPIO_26  // GPIO for fully charged state
 
 /**
  * @brief Battery lookup table structure

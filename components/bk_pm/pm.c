@@ -186,8 +186,6 @@ static void pm_super_deep_sleep_process();
 extern int wdt_init(void);
 #endif
 extern void delay_us(UINT32 us);
-extern bk_err_t bk_flash_power_saving_exit(void);
-extern bk_err_t bk_flash_power_saving_enter(void);
 /*================FUNCTION DECLARATION SECTION END========*/
 
 /**
@@ -838,14 +836,6 @@ bk_err_t bk_pm_module_vote_power_ctrl(pm_power_module_name_e module, pm_power_mo
 #endif
 }
 #if CONFIG_SYS_CPU0
-uint32_t bk_pm_get_audio_vote_pwr_state()
-{
-	return s_pm_audio_pm_state;
-}
-uint32_t bk_pm_get_video_vote_pwr_state()
-{
-	return s_pm_video_pm_state ;
-}
 uint32_t bk_pm_low_vol_vote_state_get()
 {
 	return ((s_pm_sleeped_modules & s_pm_enter_low_vol_modules) == s_pm_enter_low_vol_modules);
@@ -1551,14 +1541,22 @@ static void pm_low_voltage_resource_set()
 #endif
 
 	/*flash line mode 4->2 when enter low voltage*/
-	bk_flash_power_saving_enter();
+#if CONFIG_FLASH_ORIGIN_API
+	flash_set_line_mode(2);
+#else
+	bk_flash_set_line_mode(2);
+#endif
 
 }
 
 void pm_low_voltage_bsp_restore(void)
 {
 	/*flash line mode 2->4 when exit low voltage*/
-	bk_flash_power_saving_exit();
+#if CONFIG_FLASH_ORIGIN_API
+	flash_set_line_mode(flash_get_line_mode());
+#else
+	bk_flash_set_line_mode(bk_flash_get_line_mode());
+#endif
 
 #if CONFIG_CKMN
 	bk_rosc_32k_ckest_prog(32);
@@ -2065,6 +2063,12 @@ pm_cpu_freq_e bk_pm_module_current_cpu_freq_get(pm_dev_id_e module)
 
 bk_err_t bk_pm_module_vote_cpu_freq(pm_dev_id_e module, pm_cpu_freq_e cpu_freq)
 {
+#if CONFIG_CLK_FORCE_MAX_CPU_FREQ_320M
+	if(PM_CPU_FRQ_480M == cpu_freq)
+	{
+		cpu_freq = PM_CPU_FRQ_320M;
+	}
+#endif
 #if CONFIG_SYS_CPU1
 #if CONFIG_MAILBOX
 	uint64_t previous_tick  = 0;
@@ -2138,14 +2142,6 @@ bk_err_t bk_pm_module_vote_cpu_freq(pm_dev_id_e module, pm_cpu_freq_e cpu_freq)
 	}
 	else
 	{
-		if((freq_max == PM_CPU_FRQ_480M)||(freq_max == PM_CPU_FRQ_320M))
-		{
-			bk_pm_module_vote_vdddig_ctrl(PM_VDDDIG_MODULE_CPU_FREQ,PM_VDDDIG_HIGH_STATE_ON);
-		}
-		else
-		{
-			bk_pm_module_vote_vdddig_ctrl(PM_VDDDIG_MODULE_CPU_FREQ,PM_VDDDIG_HIGH_STATE_OFF);
-		}
 		ret = sys_drv_switch_cpu_bus_freq(freq_max);
 	}
 	if (ret == BK_OK)

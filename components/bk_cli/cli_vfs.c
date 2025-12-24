@@ -585,6 +585,7 @@ static const struct cli_command vfs_commands[] = {
 
 int cli_vfs_init(void)
 {
+	os_printf("aaaaaaaaaaaaa\n");
 	return cli_register_commands(vfs_commands, VFS_CMD_CNT);
 }
 

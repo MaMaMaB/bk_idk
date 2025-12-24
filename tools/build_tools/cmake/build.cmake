@@ -120,7 +120,7 @@ function(__build_set_default_build_specifications)
                                     "-Wno-deprecated-declarations"   # prefer to use -Wno-error=deprecated-declarations
                                     "-Wno-unused-value"              # ignore statement with no effect warning
                                     "-Wno-unused-function"           # ignore unused function warning
-                                    "-fno-builtin-printf"            # prevent printf from optimizing to puts
+
                                     "-ffunction-sections"
                                     "-fsigned-char"
                                     "-fdata-sections"
@@ -140,6 +140,15 @@ function(__build_set_default_build_specifications)
     list(APPEND cxx_compile_options "-std=gnu++11"
                                     "-nostdlib"
                                      )
+
+
+    if(EXISTS "${armino_path}/properties/modules/wifi/ip_ax")
+        list(APPEND compile_definitions "-DCONFIG_DEBUG_FIRMWARE=1")
+        # list(APPEND compile_definitions "-DCFG_LOG_LEVEL=3") DCONFIG_RELEASE_VERSION
+    else()
+        list(APPEND compile_definitions "-DCONFIG_DEBUG_FIRMWARE=1")
+        list(APPEND compile_definitions "-DCFG_LOG_LEVEL=3")
+    endif()
 
     armino_build_get_property(soc_path SOC_PATH)
     if (EXISTS ${soc_path}/${armino_target}/compile-options.cmake)

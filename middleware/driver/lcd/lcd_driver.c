@@ -206,7 +206,7 @@ int32_t lcd_driver_get_spi_gpio(LCD_SPI_GPIO_TYPE_E gpio_type)
                 #if CONFIG_SOC_BK7256XX
                 gpio_value = GPIO_35;
                 #elif CONFIG_SOC_BK7236XX
-                gpio_value = GPIO_0;
+                gpio_value = GPIO_6;  //GPIO_0 //BK7258 demo HW setting
                 #endif
             }
             else if (s_lcd.device.id == LCD_DEVICE_NT35510) //custom
@@ -228,7 +228,7 @@ int32_t lcd_driver_get_spi_gpio(LCD_SPI_GPIO_TYPE_E gpio_type)
                 #if CONFIG_SOC_BK7256XX
                 gpio_value = GPIO_34;
                 #elif CONFIG_SOC_BK7236XX
-                gpio_value = GPIO_12;
+                gpio_value = GPIO_50;	//GPIO_12 //BK7258 demo HW setting
                 #endif
             }
             else if (s_lcd.device.id == LCD_DEVICE_NT35510) //custom
@@ -237,7 +237,7 @@ int32_t lcd_driver_get_spi_gpio(LCD_SPI_GPIO_TYPE_E gpio_type)
             }
             else
             {
-                gpio_value = GPIO_12;
+                gpio_value = GPIO_12;	
             }
             break;
         case SPI_GPIO_SDA:
@@ -245,7 +245,7 @@ int32_t lcd_driver_get_spi_gpio(LCD_SPI_GPIO_TYPE_E gpio_type)
                 #if CONFIG_SOC_BK7256XX
                 gpio_value = GPIO_36;
                 #elif CONFIG_SOC_BK7236XX
-                gpio_value = GPIO_1;
+                gpio_value = GPIO_35;	//GPIO_1 //BK7258 demo HW setting
                 #endif
             } else if (s_lcd.device.id == LCD_DEVICE_NT35510) //custom
 				gpio_value = GPIO_4;
@@ -254,7 +254,7 @@ int32_t lcd_driver_get_spi_gpio(LCD_SPI_GPIO_TYPE_E gpio_type)
 #if CONFIG_SOC_BK7256
 				gpio_value = GPIO_8;
 #else
-				gpio_value = GPIO_1;
+				gpio_value = GPIO_1;	
 #endif
 			}
             break;

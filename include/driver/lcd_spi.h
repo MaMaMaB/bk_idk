@@ -1,3 +1,11 @@
+/*
+ * @Author: MB 790220273@qq.com
+ * @Date: 2025-07-28 18:25:06
+ * @LastEditors: MB 790220273@qq.com
+ * @LastEditTime: 2025-08-13 11:24:46
+ * @FilePath: /bk_aidk/bk_avdk/bk_idk/include/driver/lcd_spi.h
+ * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
+ */
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.

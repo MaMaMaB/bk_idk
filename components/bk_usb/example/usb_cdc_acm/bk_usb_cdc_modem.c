@@ -50,7 +50,7 @@ static beken_thread_t cdc_demo_rxtask = NULL;
 static beken_queue_t cdc_msg_txqueue = NULL;
 static beken_thread_t cdc_demo_txtask = NULL;
 
-static uint8_t g_cdc_state = 0;
+static uint8_t g_cdc_close = 0;
 
 static uint8_t g_temp_rx_buf[512] = {0};
 static uint32_t g_temp_rx_len = 0;
@@ -155,12 +155,6 @@ static bk_err_t cdc_send_txmsg(uint8_t type, uint32_t data_len, uint32_t* p)
 extern void ipc_cdc_send_cmd(u8 cmd, u8 *cmd_buf, u16 cmd_len, u8 * rsp_buf, u16 rsp_buf_len);
 static void bk_usb_cdc_send_ipc_cmd(IPC_CDC_SUBMSG_TYPE_T msg)
 {
-	if (g_cdc_ipc == NULL)
-	{
-		LOGW("%s: g_cdc_ipc is freed, discard msg %d \n", __func__, msg);
-		return;
-	}
-
 	g_cdc_ipc->msg = msg;
 	ipc_cdc_send_cmd(IPC_USB_CDC_CP0_NOTIFY, (uint8_t *)g_cdc_ipc, g_cdc_ipc->cmd_len, NULL, 0);
 }
@@ -245,9 +239,6 @@ static int32_t bk_cdc_acm_modem_write_handle(char *p_tx, uint32_t l_tx)
 		return ret;
 	}
 
-	if ((g_cdc_state == CDC_STATUS_DISCON) || (g_cdc_state == CDC_STATUS_CLOSE))
-		return ret;
-
 	uint8_t * p_buf = NULL;
 	uint8_t rd = g_multi_acm_total->p_data->p_cdc_data_tx->rd;
 	uint8_t wd = g_multi_acm_total->p_data->p_cdc_data_tx->wd;
@@ -296,13 +287,6 @@ static int32_t bk_cdc_acm_modem_write_handle(char *p_tx, uint32_t l_tx)
 			}
 			rtos_delay_milliseconds(2);
 		}
-
-		if ((g_cdc_state == CDC_STATUS_DISCON) || (g_cdc_state == CDC_STATUS_CLOSE))
-		{
-			LOGI("%s: stop write. \n", __func__);
-			break;
-		}
-
 		rd = g_multi_acm_total->p_data->p_cdc_data_tx->rd;
 	}
 
@@ -570,31 +554,31 @@ static void bk_cdc_demo_task(beken_thread_arg_t arg)
 			switch (msg.type)
 			{
 				case CDC_STATUS_OPEN:
-					LOGI("%s: CDC_STATUS_OPEN, %d \n", __func__, g_cdc_state);
-					g_cdc_state = CDC_STATUS_OPEN;
+					LOGI("%s: CDC_STATUS_OPEN, %d \n", __func__, g_cdc_close);
+					g_cdc_close = 0;
 					bk_usb_cdc_send_ipc_cmd(CPU0_OPEN_USB_CDC);
 					break;
 				case CDC_STATUS_CLOSE:
-					LOGI("%s: CDC_STATUS_CLOSE, %d \n", __func__, g_cdc_state);
-					g_cdc_state = CDC_STATUS_CLOSE;
+					LOGI("%s: CDC_STATUS_CLOSE, %d \n", __func__, g_cdc_close);
+					g_cdc_close = 1;
 					bk_usb_cdc_send_ipc_cmd(CPU0_CLOSE_USB_CDC);
 					break;
 				case CDC_STATUS_CONN:
 					{
-						LOGI("%s: CDC_STATUS_CONN, %d \n", __func__, g_cdc_state);
-						g_cdc_state = CDC_STATUS_CONN;
+						LOGI("%s: CDC_STATUS_CONN, %d \n", __func__, g_cdc_close);
 						uint32_t cnt = (uint32_t)msg.data;
 						bk_modem_usbh_conn_ind(cnt);
 					}
 					break;
 				case CDC_STATUS_DISCON:
 					{
-						LOGI("%s: CDC_STATUS_DISCON, %d \n", __func__, g_cdc_state);
+						LOGI("%s: CDC_STATUS_DISCON, %d \n", __func__, g_cdc_close);
 						bk_cdc_acm_deinit();
 						bk_modem_usbh_disconn_ind();
-						if (g_cdc_state == CDC_STATUS_CLOSE)
+						if (g_cdc_close == 1) {
 							bk_cdc_acm_init_free();
-						g_cdc_state = CDC_STATUS_DISCON;
+							g_cdc_close = 0;
+						}
 					}
 					break;
 				case CDC_STATUS_INIT_PARAM:
