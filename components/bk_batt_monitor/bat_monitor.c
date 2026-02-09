@@ -34,6 +34,9 @@
 #define ADC_READ_SEMAPHORE_WAIT_TIME      1000      /* ms */
 #define BATTERY_STATE_MONITORING_PERIOD   60 * 1000  /* ms */
 
+bool g_myMqtt_batLevel_publish = false;// MB 20260206
+uint8_t batVal = 0;
+extern uint8_t g_myMqtt_publish;// 1-资源请求（2000102） 2-电量更新
 
 /* On/Off toggle for configuration */
 #define HARDWARE_SUPPORT_CURRENT          0
@@ -746,6 +749,8 @@ static void prvBatteryMonitorTaskMain( void )
                 }
                 if(pxInfo->xBatteryStatus != eBatteryCharging)
                     BAT_MONITOR_PRT("Battery level: %u%%\r\n", ucCharge);
+                    batVal = ucCharge;// MB 20260206
+                    g_myMqtt_batLevel_publish = true;
             }
         }
 

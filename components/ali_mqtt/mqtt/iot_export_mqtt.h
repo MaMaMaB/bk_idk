@@ -20,6 +20,12 @@
 #ifndef _IOT_EXPORT_MQTT_H_
 #define _IOT_EXPORT_MQTT_H_
 
+// 主题类型枚举 // MB 20260205
+typedef enum {
+    TOPIC_TYPE_PRIVATE,  // 私有主题
+    TOPIC_TYPE_PUBLIC    // 公共主题
+} Topic_Type_E;
+
 /* From mqtt_client.h */
 typedef enum {
     IOTX_MQTT_QOS0 = 0,
@@ -141,7 +147,8 @@ typedef struct {
 
     uint16_t                    port;                   /* Specify MQTT broker port */
     const char                 *host;                   /* Specify MQTT broker host */
-    const char                 *client_id;              /* Specify MQTT connection client id*/
+    // const char                 *client_id;              /* Specify MQTT connection client id*/
+    char                 *client_id;              /* Specify MQTT connection client id*/
     const char                 *username;               /* Specify MQTT user name */
     const char                 *password;               /* Specify MQTT password */
 
