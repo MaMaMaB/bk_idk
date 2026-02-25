@@ -2,7 +2,7 @@
  * @Author: MB 790220273@qq.com
  * @Date: 2025-09-09 11:00:19
  * @LastEditors: MB 790220273@qq.com
- * @LastEditTime: 2025-10-27 16:28:00
+ * @LastEditTime: 2026-02-10 11:49:35
  * @FilePath: /bk_aidk/bk_avdk/bk_idk/components/easy_flash/bk_ef.h
  * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
  */
@@ -11,9 +11,6 @@
 
 #include "easyflash.h"
 
-#if CONFIG_EASY_FLASH
-
-#define EF_KEY_MYMQTT_RES        "mymqtt_res"
 #define EF_MAX_MYMQTT_DATA_NUM   32
 typedef struct{
     int id;
@@ -21,6 +18,7 @@ typedef struct{
 }myMqtt_data_t;
 extern myMqtt_data_t g_ef_myMqtt_res[EF_MAX_MYMQTT_DATA_NUM];
 
+#if CONFIG_EASY_FLASH
 #if !CONFIG_EASY_FLASH_V4
 #error "you shold config CONFIG_EASY_FLASH_V4"
 #endif

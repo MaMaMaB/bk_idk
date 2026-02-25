@@ -38,18 +38,18 @@
 ///////////////////////// MB 新增 ////////////////////////////////
 #include <cJSON.h> 
 
-#if (CONFIG_SYS_CPU1)
-#include "ff.h"
+// #if (CONFIG_SYS_CPU1)
+// #include "ff.h"
 
-// FatFs全局变量（与设备现有配置一致）
-FATFS fs;          // 文件系统对象
-FIL fp;            // AVI文件对象
-FRESULT ff_res;    // FatFs操作结果
-UINT bw;           // 实际写入SD卡字节数
-uint32_t total_written = 0;  // 已写入SD卡总字节数
-uint8_t sd_init_flag = 0;     // SD卡初始化标志（避免重复挂载）
-char sd_avi_path[64] = "/avi_download/";  // SD卡保存目录+文件名
-#endif
+// // FatFs全局变量（与设备现有配置一致）
+// FATFS fs;          // 文件系统对象
+// FIL fp;            // AVI文件对象
+// FRESULT ff_res;    // FatFs操作结果
+// UINT bw;           // 实际写入SD卡字节数
+// uint32_t total_written = 0;  // 已写入SD卡总字节数
+// uint8_t sd_init_flag = 0;     // SD卡初始化标志（避免重复挂载）
+// char sd_avi_path[64] = "/avi_download/";  // SD卡保存目录+文件名
+// #endif// (CONFIG_SYS_CPU1)
 
 typedef struct{
     cJSON *id;
@@ -1649,9 +1649,9 @@ bk_err_t bk_http_client_perform(bk_http_client_handle_t client)
 /* user can get data from cb*/
 bk_err_t https_test_event_cb(bk_http_client_event_t *evt)
 {
-#if (CONFIG_SYS_CPU1)
-	static char avi_filename[32] = {0};  // 保存当前下载的AVI文件名
-#endif
+// #if (CONFIG_SYS_CPU1)
+// 	static char avi_filename[32] = {0};  // 保存当前下载的AVI文件名
+// #endif// (CONFIG_SYS_CPU1)
 
 	switch (evt->event_id) {
 	case HTTP_EVENT_ERROR:
@@ -1674,36 +1674,36 @@ bk_err_t https_test_event_cb(bk_http_client_event_t *evt)
 		//do something: evt->data, evt->data_len
 		// BK_LOGI(TAG, "HTTP_EVENT_ON_DATA, length:%d\r\n", evt->data_len);
 		BK_LOGI(TAG, "%s, %d-HTTP_EVENT_ON_DATA: length-%d \r\n", __func__, __LINE__, evt->data_len);
-#if (CONFIG_SYS_CPU1)
-		// 写入SD卡（复用evt->data缓冲区，无需拷贝）
-		ff_res = f_write(&fp, evt->data, evt->data_len, &bw);
-		if (ff_res != FR_OK || bw != evt->data_len) {
-			BK_LOGE(TAG, "Write SD fail: res=%d, bw=%d, need=%d", ff_res, bw, evt->data_len);
-			f_close(&fp);
-			f_mount(NULL, "", 0);
-			sd_init_flag = 0;
-			return BK_FAIL;
-		}
+// #if (CONFIG_SYS_CPU1)
+// 		// 写入SD卡（复用evt->data缓冲区，无需拷贝）
+// 		ff_res = f_write(&fp, evt->data, evt->data_len, &bw);
+// 		if (ff_res != FR_OK || bw != evt->data_len) {
+// 			BK_LOGE(TAG, "Write SD fail: res=%d, bw=%d, need=%d", ff_res, bw, evt->data_len);
+// 			f_close(&fp);
+// 			f_mount(NULL, "", 0);
+// 			sd_init_flag = 0;
+// 			return BK_FAIL;
+// 		}
 
-		total_written += bw;
+// 		total_written += bw;
 
-		BK_LOGI(TAG, "%s, %d-HTTP_EVENT_ON_DATA: Written total-%lu bytes\r\n", __func__, __LINE__, total_written);
-#endif
+// 		BK_LOGI(TAG, "%s, %d-HTTP_EVENT_ON_DATA: Written total-%lu bytes\r\n", __func__, __LINE__, total_written);
+// #endif// (CONFIG_SYS_CPU1)
 		break;
 	case HTTP_EVENT_ON_FINISH:
 		// BK_LOGI(TAG, "HTTPS_EVENT_ON_FINISH\r\n");
 		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_ON_FINISH\r\n", __func__, __LINE__);
-#if (CONFIG_SYS_CPU1)
-		// 下载完成，关闭文件并卸载SD卡
-		if (sd_init_flag) {
-			f_close(&fp);
-			f_mount(NULL, "", 0);
-			sd_init_flag = 0;
-			BK_LOGI(TAG, "AVI write SD complete! Total: %lu bytes, path: %s", total_written, sd_avi_path);
-		}
-		memset(avi_filename, 0, sizeof(avi_filename));  // 重置文件名
-		total_written = 0;
-#endif
+// #if (CONFIG_SYS_CPU1)
+// 		// 下载完成，关闭文件并卸载SD卡
+// 		if (sd_init_flag) {
+// 			f_close(&fp);
+// 			f_mount(NULL, "", 0);
+// 			sd_init_flag = 0;
+// 			BK_LOGI(TAG, "AVI write SD complete! Total: %lu bytes, path: %s", total_written, sd_avi_path);
+// 		}
+// 		memset(avi_filename, 0, sizeof(avi_filename));  // 重置文件名
+// 		total_written = 0;
+// #endif// (CONFIG_SYS_CPU1)
 		break;
 	case HTTP_EVENT_DISCONNECTED:
 		// BK_LOGI(TAG, "HTTPS_EVENT_DISCONNECTED\r\n");
@@ -1743,45 +1743,45 @@ int https_test_download_task(bk_http_input_t *input)
 	return err;
 }
 
-#if (CONFIG_SYS_CPU1)
+// #if (CONFIG_SYS_CPU1)
 ////////////////////////////////////////// 处理下载任务 //////////////////////////////////
 // 初始化SD卡并创建文件
-static bk_err_t sd_avi_file_init(const char *filename)
-{
-    // 拼接完整路径（如"/avi_download/test.avi"）
-    snprintf(sd_avi_path + strlen(sd_avi_path), sizeof(sd_avi_path) - strlen(sd_avi_path), "%s", filename);
+// static bk_err_t sd_avi_file_init(const char *filename)
+// {
+//     // 拼接完整路径（如"/avi_download/test.avi"）
+//     snprintf(sd_avi_path + strlen(sd_avi_path), sizeof(sd_avi_path) - strlen(sd_avi_path), "%s", filename);
     
-    // 仅初始化一次SD卡文件系统
-    if (!sd_init_flag) {
-        // 挂载SD卡（日志中SD卡已初始化，直接挂载）
-        ff_res = f_mount(&fs, "", 1);  // 挂载根目录，立即生效
-        if (ff_res != FR_OK) {
-            BK_LOGE(TAG, "FatFs mount failed: %d", ff_res);
-            return BK_FAIL;
-        }
-        // 创建下载目录（若不存在）
-        ff_res = f_mkdir("/avi_download");
-        if (ff_res != FR_OK && ff_res != FR_EXIST) {
-            BK_LOGE(TAG, "Create dir failed: %d", ff_res);
-            f_mount(NULL, "", 0);
-            return BK_FAIL;
-        }
-        sd_init_flag = 1;
-    }
+//     // 仅初始化一次SD卡文件系统
+//     if (!sd_init_flag) {
+//         // 挂载SD卡（日志中SD卡已初始化，直接挂载）
+//         ff_res = f_mount(&fs, "", 1);  // 挂载根目录，立即生效
+//         if (ff_res != FR_OK) {
+//             BK_LOGE(TAG, "FatFs mount failed: %d", ff_res);
+//             return BK_FAIL;
+//         }
+//         // 创建下载目录（若不存在）
+//         ff_res = f_mkdir("/avi_download");
+//         if (ff_res != FR_OK && ff_res != FR_EXIST) {
+//             BK_LOGE(TAG, "Create dir failed: %d", ff_res);
+//             f_mount(NULL, "", 0);
+//             return BK_FAIL;
+//         }
+//         sd_init_flag = 1;
+//     }
 
-    // 打开/创建AVI文件（覆盖已有文件）
-    ff_res = f_open(&fp, sd_avi_path, FA_WRITE | FA_CREATE_ALWAYS);
-    if (ff_res != FR_OK) {
-        BK_LOGE(TAG, "Open file failed: %d", ff_res);
-        f_mount(NULL, "", 0);
-        sd_init_flag = 0;
-        return BK_FAIL;
-    }
+//     // 打开/创建AVI文件（覆盖已有文件）
+//     ff_res = f_open(&fp, sd_avi_path, FA_WRITE | FA_CREATE_ALWAYS);
+//     if (ff_res != FR_OK) {
+//         BK_LOGE(TAG, "Open file failed: %d", ff_res);
+//         f_mount(NULL, "", 0);
+//         sd_init_flag = 0;
+//         return BK_FAIL;
+//     }
 
-    total_written = 0;
-    BK_LOGI(TAG, "SD file init ok: %s", sd_avi_path);
-    return BK_OK;
-}
+//     total_written = 0;
+//     BK_LOGI(TAG, "SD file init ok: %s", sd_avi_path);
+//     return BK_OK;
+// }
 
 // 从HTTPS URL解析AVI文件名
 static void parse_avi_filename(const char *url, char *filename)
@@ -1797,31 +1797,33 @@ static void parse_avi_filename(const char *url, char *filename)
 // 从接收到的消息中提取URL并下载
 void process_downloads_from_msg(mqtt_res_t *res) 
 {
+	BK_LOGE(TAG, "%s, %d\n", __func__, __LINE__);
+
 	int err;
 	int download_id = -1;
     char download_url[256] = {0};
 	char avi_filename[32] = {0};  // 临时存储文件名
 
 	if (res == NULL) {
-        BK_LOGE(TAG, "mqtt_res_t is NULL\n");
+        BK_LOGE(TAG, "%s, %d: mqtt_res_t is NULL\n", __func__, __LINE__);
         return;
     }
 
 	download_id = res->id->valueint;
 	if(res->type->valueint == 4) {
-        BK_LOGI(TAG, "Processing bgMusic download for ID %d\n", res->id->valueint);
+        BK_LOGI(TAG, "%s, %d: Processing bgMusic download for ID %d\n", __func__, __LINE__, download_id);
         snprintf(download_url, sizeof(download_url), "%s", res->bgMusic->valuestring);
 		parse_avi_filename(download_url, avi_filename);  // 提前解析文件名，用于日志
-        BK_LOGI(TAG, "AVI URL: %s, filename: %s", download_url, avi_filename);
+        BK_LOGI(TAG, "%s, %d: AVI URL: %s, filename: %s", __func__, __LINE__, download_url, avi_filename);
     } else if(res->type->valueint == 2) {
-        BK_LOGI(TAG, "Processing url download for ID %d\n", res->id->valueint);
+        BK_LOGI(TAG, "%s, %d: Processing url download for ID %d\n", __func__, __LINE__, download_id);
         snprintf(download_url, sizeof(download_url), "%s", res->url->valuestring);
     } else {
-        BK_LOGI(TAG, "No download action for type %d\n", res->type->valueint);
+        BK_LOGI(TAG, "%s, %d: No download action for type %d\n", __func__, __LINE__, res->type->valueint);
         return;
     }
-    if (download_url == NULL) {
-        BK_LOGE(TAG, "download_url is not a valid string\n");
+    if (download_url == NULL || strlen(download_url) == 0) {
+        BK_LOGE(TAG, "%s, %d: download_url is not a valid string\n", __func__, __LINE__);
         return;
     }
 	// 打印当前下载信息
@@ -1840,9 +1842,9 @@ void process_downloads_from_msg(mqtt_res_t *res)
 	// 调用下载接口
 	err = https_test_download_task(&input);
 	if (err != 0) {
-		BK_LOGE(TAG, "Download failed for item %d, error: %d\n", download_id, err);
+		BK_LOGE(TAG, "%s, %d: Download failed for item %d, error: %d\n", __func__, __LINE__, download_id, err);
 	} else {
-		BK_LOGI(TAG, "Download completed for item %d\n", download_id);
+		BK_LOGI(TAG, "%s, %d: Download completed for item %d\n", __func__, __LINE__, download_id);
 	}
 
 }
@@ -1885,6 +1887,6 @@ void process_downloads_from_msg(mqtt_res_t *res)
 
 // }
 ////////////////////////////////////////////////////////////////////////////////////////
-#endif // CONFIG_SYS_CPU1
+// #endif // (CONFIG_SYS_CPU1)
 
 #endif

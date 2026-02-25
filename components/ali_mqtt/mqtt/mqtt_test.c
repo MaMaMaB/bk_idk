@@ -601,7 +601,7 @@ extern uint8_t batVal;// 电量值
 
 // 全局变量用于存储接收到的消息
 char g_received_msg[MSG_LEN_MAX] = {0};// 缓冲区
-int g_msg_received = 0;// 接收标志
+bool g_msg_received = false;// 接收标志
 
 void *myMqtt_client = NULL;
 beken_thread_t  myMqtt_thread_hdl = NULL;
@@ -626,6 +626,7 @@ static int compare_by_id(const void *a, const void *b) {
 }
 #endif
 
+// 发布消息
 static int myMqtt_publish_message(void *mqtt_client, const char *topic, const char *payload)
 {
     if (mqtt_client == NULL || topic == NULL || payload == NULL) {
@@ -653,63 +654,132 @@ static int myMqtt_publish_message(void *mqtt_client, const char *topic, const ch
     return rc;
 }
 
+// 处理开机音量控制的消息
+static int process_volume_control(cJSON *body) 
+{
+    // body验证
+    if (!cJSON_IsObject(body)) {
+        log_err("%s, %d: 'body' is not an object\n", __func__, __LINE__);
+        return -1;
+    }
+
+    // 获取volume字段并验证
+    cJSON *volume_item = cJSON_GetObjectItem(body, "volume");
+    if (volume_item == NULL || !cJSON_IsNumber(volume_item)) {
+        log_err("%s, %d: Invalid or missing 'volume' field\n", __func__, __LINE__);
+        return -1;
+    }
+
+    int volume = volume_item->valueint;
+    log_info("%s, %d: value - %d\n", __func__, __LINE__, volume);
+
+    // 边界保护
+    if (volume < 0) { 
+        volume = 0; 
+    } else if (volume > 100) { 
+        volume = 100; 
+    }
+
+    // 线性映射（0-100 映射到 0-11）
+    uint32_t mapped_volume = (uint32_t)((volume / 100.0) * 11 + 0.5);
+    log_info("%s, %d: mapped value - %u\n", __func__, __LINE__, mapped_volume);
+
+    // 声明外部音量设置
+    extern void volume_set(uint32_t vol);
+    volume_set(mapped_volume); // 设置音量
+
+    return 0;
+}
+
 // 解析json数据
 static void myMqtt_parse_json(void) 
 {
     log_info("%s, %d\n", __func__, __LINE__);
 
     mqtt_res_t mqtt_res;
-#if (CONFIG_SYS_CPU1)
+
+// #if (CONFIG_SYS_CPU1)
 #if CONFIG_EASY_FLASH
     uint8_t used[EF_MAX_MYMQTT_DATA_NUM] = {0};
     int current_id = 0;
     char current_version[64] = {0};
     bool found = false; 
 #endif
-#endif
+// #endif
 
     // 1. 检查数据是否为空
-    if (g_msg_received == 0 || strlen(g_received_msg) == 0) {
-        log_err("No message received or message is empty\n");
+    if (!g_msg_received || strlen(g_received_msg) == 0) {
+        log_err("%s, %d: No message received or message is empty\n", __func__, __LINE__);
         return;
     }
 
     // 2. 解析JSON
     cJSON *root = cJSON_Parse(g_received_msg);
     if (root == NULL) {
-        log_err("Failed to parse JSON: %s\n", cJSON_GetErrorPtr());
+        log_err("%s, %d: Failed to parse JSON: %s\n", __func__, __LINE__, cJSON_GetErrorPtr());
         return;
     }
 
-    // 3. 获取msgId, body数组
+    // 3. 获取msgId, body等字段并进行基本验证
     cJSON *msgId = cJSON_GetObjectItem(root, "msgId");
     if (msgId == NULL || !cJSON_IsString(msgId)) {
-        log_err("Invalid or missing 'msgId'\n");
+        log_err("%s, %d: Invalid or missing 'msgId'\n", __func__, __LINE__);
         cJSON_Delete(root);
         return;
     }
     cJSON *body = cJSON_GetObjectItem(root, "body");
-    if (body == NULL || !cJSON_IsArray(body)) {
-        log_err("Invalid or missing 'body' array\n");
+    if (body == NULL) {
+        log_err("%s, %d: Invalid or missing 'body' array\n", __func__, __LINE__);
         cJSON_Delete(root);
         return;
     }
 
     // 4. 通过msgId类型进行不同的处理
-    log_info("%s, %d: msgId - %d\n", __func__, __LINE__, msgId->valueint);
+    log_info("%s, %d: msgId - %s\n", __func__, __LINE__, msgId->valuestring);
+    if(!strcmp(msgId->valuestring, "2000101")) {// 配置参数（开机音量控制）
+        log_info("%s, %d: %s - Configuration Parameters (Startup Volume Control)\n", __func__, __LINE__, msgId->valuestring);
 
-    if(msgId->valueint == 2000101) {// 配置参数（开机音量控制）
-        log_info("%s, %d: %d - Configuration Parameters (Startup Volume Control)\n", __func__, __LINE__, msgId->valueint);
+        if (process_volume_control(body) != 0) {
+            cJSON_Delete(root);
+            return;
+        }
 
-        cJSON *item = cJSON_GetArrayItem(body, 0);
-        int volume = cJSON_GetObjectItem(item, "volume")->valueint;
-        log_info("%s, %d: value - %d\n", __func__, __LINE__, volume);
+        // // body验证
+        // if (!cJSON_IsObject(body)) {
+        //     log_err("%s, %d: 'body' is not an object\n", __func__, __LINE__);
+        //     cJSON_Delete(root);
+        //     return;
+        // }
 
-        extern void volume_set(uint32_t vol);
-        volume_set(volume);// 设置音量
+        // // 获取volume字段并验证
+        // cJSON *volume_item = cJSON_GetObjectItem(body, "volume");
+        // if (volume_item == NULL || !cJSON_IsNumber(volume_item)) {
+        //     log_err("%s, %d: Invalid or missing 'volume' field\n", __func__, __LINE__);
+        //     cJSON_Delete(root);
+        //     return;
+        // }
 
-    } else if (msgId->valueint == 2000102) {// 资源列表
-        log_info("%s, %d: %d - Resource List\n", __func__, __LINE__, msgId->valueint);
+        // int volume = volume_item->valueint;
+        // log_info("%s, %d: value - %d\n", __func__, __LINE__, volume);
+
+        // if (volume < 0) { volume = 0; } // 边界保护
+        // else if (volume > 100) { volume = 100; }
+
+        // uint32_t mapped_volume = (uint32_t)((volume / 100.0) * 11 + 0.5);// 线性映射
+        // log_info("%s, %d: mapped value - %u\n", __func__, __LINE__, mapped_volume);
+
+        // extern void volume_set(uint32_t vol);
+        // volume_set(mapped_volume);// 设置音量
+
+    } else if (!strcmp(msgId->valuestring, "2000102")) {// 资源列表
+        log_info("%s, %d: %s - Resource List\n", __func__, __LINE__, msgId->valuestring);
+
+        // body验证
+        if (!cJSON_IsArray(body)) {
+            log_err("%s, %d: 'body' is not an array\n", __func__, __LINE__);
+            cJSON_Delete(root);
+            return;
+        }
 
         // 读取easyflash中的信息
         myMqtt_easyflash_cmd("read");
@@ -791,13 +861,13 @@ static void myMqtt_parse_json(void)
             }
             log_info("==================================\n");
 
-#if (CONFIG_SYS_CPU1)
+// #if (CONFIG_SYS_CPU1)
 #if CONFIG_EASY_FLASH
             // 对比id和version，决定是否下载
             current_id = mqtt_res.id->valueint;
             strcpy(current_version, mqtt_res.version->valuestring);
             found = false;
-            // extern void process_downloads_from_msg(mqtt_res_t *res);
+            extern void process_downloads_from_msg(mqtt_res_t *res);
 
             // 1.遍历所有已有ID，查找匹配项
             for(int j = 0; j < EF_MAX_MYMQTT_DATA_NUM; j++) 
@@ -859,10 +929,10 @@ static void myMqtt_parse_json(void)
                 }
             }
 #endif// CONFIG_EASY_FLASH
-#endif// (CONFIG_SYS_CPU1)
+// #endif// (CONFIG_SYS_CPU1)
         }
 
-#if (CONFIG_SYS_CPU1)
+// #if (CONFIG_SYS_CPU1)
 #if CONFIG_EASY_FLASH
         log_info("%s, %d \n", __func__, __LINE__);
         extern void process_downloads_from_msg(mqtt_res_t *res);
@@ -881,36 +951,56 @@ static void myMqtt_parse_json(void)
 
         // 按ID升序排序
         qsort(g_ef_myMqtt_res, EF_MAX_MYMQTT_DATA_NUM, sizeof(myMqtt_data_t), compare_by_id);
-        log_info("Resources sorted by ID\n");
+        log_info("%s, %d: Resources sorted by ID\n", __func__, __LINE__);
 
         // 保存更新后的数据到easyflash
         myMqtt_easyflash_cmd("write");
 #endif// CONFIG_EASY_FLASH
-#endif// (CONFIG_SYS_CPU1)
+// #endif// (CONFIG_SYS_CPU1)
 
-    } else if (msgId->valueint == 2000201) {// 音量控制（运行过程中单独控制音量）
-        log_info("%s, %d: %d - Volume Control (Individually Control Volume During Operation)\n", __func__, __LINE__, msgId->valueint);
+    } else if (!strcmp(msgId->valuestring, "2000201")) {// 音量控制（运行过程中单独控制音量）
+        log_info("%s, %d: %s - Volume Control (Individually Control Volume During Operation)\n", __func__, __LINE__, msgId->valuestring);
     
-        cJSON *item = cJSON_GetArrayItem(body, 0);
-        int volume = cJSON_GetObjectItem(item, "volume")->valueint;
-        log_info("%s, %d: value - %d\n", __func__, __LINE__, volume);
+        if (process_volume_control(body) != 0) {
+            cJSON_Delete(root);
+            return;
+        }
 
-        extern void volume_set(uint32_t vol);
-        volume_set(volume);// 设置音量
+    } else if (!strcmp(msgId->valuestring, "2000202")) {// 播放控制
+        log_info("%s, %d: %s - AVIPlay Control\n", __func__, __LINE__, msgId->valuestring);
 
-    } else if (msgId->valueint == 2000202) {// 播放控制
-        log_info("%s, %d: %d - AVIPlay Control\n", __func__, __LINE__, msgId->valueint);
-    
-        cJSON *item = cJSON_GetArrayItem(body, 0);
-        int action = cJSON_GetObjectItem(item, "action")->valueint;
-        int id = cJSON_GetObjectItem(item, "id")->valueint;
+        // body验证
+        if (!cJSON_IsObject(body)) {
+            log_err("%s, %d: 'body' is not an object\n", __func__, __LINE__);
+            cJSON_Delete(root);
+            return;
+        }
+
+        // 获取action和id字段并验证
+        cJSON *action_item = cJSON_GetObjectItem(body, "action");
+        if (action_item == NULL || !cJSON_IsNumber(action_item)) {
+            log_err("%s, %d: Invalid or missing 'action' field\n", __func__, __LINE__);
+            cJSON_Delete(root);
+            return;
+        }
+        cJSON *id_item = cJSON_GetObjectItem(body, "id");
+        if (id_item == NULL || !cJSON_IsNumber(id_item)) {
+            log_err("%s, %d: Invalid or missing 'id' field\n", __func__, __LINE__);
+            cJSON_Delete(root);
+            return;
+        }
+        int action = action_item->valueint;
+        int id = id_item->valueint;
         log_info("%s, %d: action - %d, id - %d\n", __func__, __LINE__, action, id);
 
         if(action == 0) {// 0: 停止当前资源播放
+            log_info("%s, %d: Stopping current AVI playback\n", __func__, __LINE__);
             media_app_lvgl_ctrl_avi(action);
         } else if(action == 1) {// 1：继续播放当前资源
+            log_info("%s, %d: Resuming current AVI playback\n", __func__, __LINE__);
             media_app_lvgl_ctrl_avi(action);
         } else if(action == 2) {// 2：切换播放资源
+            log_info("%s, %d: Switching AVI playback to ID %d\n", __func__, __LINE__, id);
             extern uint32_t lvgl_avi_dis_index;
             lvgl_avi_dis_index = id;
             media_app_lvgl_switch_avi(lvgl_avi_dis_index);
@@ -920,15 +1010,14 @@ static void myMqtt_parse_json(void)
 
     } else {
         log_err("%s, %d: Unknown msgId: %d\n", __func__, __LINE__, msgId->valueint);
-        cJSON_Delete(root);
-        return;
     }
+
 
     // 清理JSON资源
     log_info("%s, %d: cJSON_Delete\n", __func__, __LINE__);
     cJSON_Delete(root);
     // 重置接收标志
-    g_msg_received = 0;
+    g_msg_received = false;
     memset(g_received_msg, 0, sizeof(g_received_msg));
 }
 
@@ -976,7 +1065,7 @@ static void myMqtt_handler(void *context, void *client, iotx_mqtt_event_msg_t *m
     }
     memcpy(g_received_msg, topic_info->payload, copy_len);
     g_received_msg[copy_len] = '\0';
-    g_msg_received = 1;// 消息接收标志置位
+    g_msg_received = true;// 消息接收标志置位
 
     // 3. 打印日志（确保ptopic非NULL）
     if (topic_info->ptopic != NULL) {
@@ -1017,13 +1106,13 @@ static void myMqtt_topic_handle_thread(void)
         memset(request_data, 0, 64);
 
         // 3.发布电池更新请求
-        // if(g_myMqtt_batLevel_publish) {
-        //     log_info("%s, %d: Battery level update triggered\n", __func__, __LINE__);
-        //     g_myMqtt_batLevel_publish = false;
+        if(g_myMqtt_batLevel_publish) {
+            log_info("%s, %d: Battery level update triggered\n", __func__, __LINE__);
+            g_myMqtt_batLevel_publish = false;
 
-        //     snprintf(request_data, 64, "{\"msgId\": 2000103, \"body\":{\"battery\":%d}}", batVal);
-        //     myMqtt_publish_message(myMqtt_client, publish_topic, request_data);
-        // }
+            snprintf(request_data, 64, "{\"msgId\": 2000103, \"body\":{\"battery\":%d}}", batVal);
+            myMqtt_publish_message(myMqtt_client, publish_topic, request_data);
+        }
 
         // 4.发布资源列表请求
         if (g_myMqtt_resList_publish)
@@ -1032,7 +1121,7 @@ static void myMqtt_topic_handle_thread(void)
             g_myMqtt_resList_publish = false;
             
             wait_count = 0;
-            g_msg_received = 0;
+            g_msg_received = false;
             memset(g_received_msg, 0, sizeof(g_received_msg));
             
             snprintf(request_data, 64, "{\"msgId\": 2000102, \"body\": {}}");
@@ -1053,9 +1142,8 @@ static void myMqtt_topic_handle_thread(void)
         if(g_msg_received)
         {
             log_info("%s, %d: Response Data: %s\n", __func__, __LINE__, g_received_msg);
-
-            // 解析JSON数据，并对比id和版本号，决定是否下载
-            myMqtt_parse_json();
+            myMqtt_parse_json();// 解析JSON数据，并对比id和版本号，决定是否下载
+            g_msg_received = false;// 重置接收标志，准备下一次接收
         }
 
         rtos_delay_milliseconds(100);
@@ -1142,10 +1230,10 @@ static void myMqtt_start(void)
     }
     log_info("%s, %d: create myMqtt_topic_handle_thread complete\n", __func__, __LINE__);
 
-    // 3. 订阅私有主题
-    char subscribe_topic[128] = {0};
+    // 3. 订阅私有主题 // "box/dev/subscribe/yingge001/1.0/mqttx_5B0808"
+    static char subscribe_topic[128] = {0};// 使用静态缓冲区（避免栈变量销毁问题）
     snprintf(subscribe_topic, sizeof(subscribe_topic) - 1, "%s%s", SUBSCRIBE_TOPIC_PREFIX, adv_name);
-    int rc = IOT_MQTT_Subscribe(myMqtt_client, subscribe_topic, IOTX_MQTT_QOS0, myMqtt_handler, NULL);// (void *)TOPIC_TYPE_PRIVATE
+    int rc = IOT_MQTT_Subscribe(myMqtt_client, subscribe_topic, IOTX_MQTT_QOS0, myMqtt_handler, (void *)TOPIC_TYPE_PRIVATE);
     if (rc < 0) {
         log_err("%s, %d: Topic subscription failed: %d", __func__, __LINE__, rc);
         IOT_MQTT_Destroy(&myMqtt_client);
@@ -1157,17 +1245,17 @@ static void myMqtt_start(void)
     log_info("%s, %d: Subscribed to private topic: %s\n", __func__, __LINE__, subscribe_topic);
 
     // 4. 订阅公共主题 
-    // rc = IOT_MQTT_Subscribe(myMqtt_client, SUBSCRIBE_PUBLIC_TOPIC, IOTX_MQTT_QOS0, myMqtt_handler, (void *)TOPIC_TYPE_PUBLIC);
-    // if (rc < 0) {
-    //     log_err("%s, %d: Public topic subscription failed: %d", __func__, __LINE__, rc);
-    //     IOT_MQTT_Unsubscribe(myMqtt_client, subscribe_topic);// 先取消已订阅的私有主题
-    //     IOT_MQTT_Destroy(&myMqtt_client);
-    //     free(mqtt_params.client_id);
-    //     free(mqtt_params.pwrite_buf);
-    //     free(mqtt_params.pread_buf);
-    //     return;
-    // }
-    // log_info("%s, %d: Subscribed to public topic: %s\n", __func__, __LINE__, SUBSCRIBE_PUBLIC_TOPIC);
+    rc = IOT_MQTT_Subscribe(myMqtt_client, SUBSCRIBE_PUBLIC_TOPIC, IOTX_MQTT_QOS0, myMqtt_handler, (void *)TOPIC_TYPE_PUBLIC);
+    if (rc < 0) {
+        log_err("%s, %d: Public topic subscription failed: %d", __func__, __LINE__, rc);
+        IOT_MQTT_Unsubscribe(myMqtt_client, subscribe_topic);// 先取消已订阅的私有主题
+        IOT_MQTT_Destroy(&myMqtt_client);
+        free(mqtt_params.client_id);
+        free(mqtt_params.pwrite_buf);
+        free(mqtt_params.pread_buf);
+        return;
+    }
+    log_info("%s, %d: Subscribed to public topic: %s\n", __func__, __LINE__, SUBSCRIBE_PUBLIC_TOPIC);
 
     // 6. 清理资源
     // IOT_MQTT_Unsubscribe(myMqtt_client, subscribe_topic);
