@@ -831,7 +831,13 @@ void test_fatfs_concurrency(DISK_NUMBER number, uint32_t task_count, uint32_t fi
 }
 #endif
 
-#endif
+int fatfs_ipc_callback(uint8_t *data, uint32_t size, void *param)
+{
+	FATFS_LOGI("%s, %d-fatfs_ipc_data: length-%d \r\n", __func__, __LINE__, size);
+	return 0;
+}
+
+#endif// CONFIG_FATFS_SDCARD
 
 // eof
 

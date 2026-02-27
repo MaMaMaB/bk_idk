@@ -24,6 +24,7 @@
 #include <os/mem.h>
 #include <os/str.h>
 #include <os/os.h>
+
 #if CONFIG_HTTPS
 #include <bk_https.h>
 #include <portmacro.h>
@@ -37,19 +38,7 @@
 
 ///////////////////////// MB 新增 ////////////////////////////////
 #include <cJSON.h> 
-
-// #if (CONFIG_SYS_CPU1)
-// #include "ff.h"
-
-// // FatFs全局变量（与设备现有配置一致）
-// FATFS fs;          // 文件系统对象
-// FIL fp;            // AVI文件对象
-// FRESULT ff_res;    // FatFs操作结果
-// UINT bw;           // 实际写入SD卡字节数
-// uint32_t total_written = 0;  // 已写入SD卡总字节数
-// uint8_t sd_init_flag = 0;     // SD卡初始化标志（避免重复挂载）
-// char sd_avi_path[64] = "/avi_download/";  // SD卡保存目录+文件名
-// #endif// (CONFIG_SYS_CPU1)
+#include "media_ipc.h"
 
 typedef struct{
     cJSON *id;
@@ -59,6 +48,8 @@ typedef struct{
     cJSON *version;
     cJSON *bgMusic;
 }mqtt_res_t;
+
+extern meida_ipc_t myIpc;
 /////////////////////////////////////////////////////////////////////
 
 #define TAG "HTTPS"
@@ -1674,36 +1665,21 @@ bk_err_t https_test_event_cb(bk_http_client_event_t *evt)
 		//do something: evt->data, evt->data_len
 		// BK_LOGI(TAG, "HTTP_EVENT_ON_DATA, length:%d\r\n", evt->data_len);
 		BK_LOGI(TAG, "%s, %d-HTTP_EVENT_ON_DATA: length-%d \r\n", __func__, __LINE__, evt->data_len);
-// #if (CONFIG_SYS_CPU1)
-// 		// 写入SD卡（复用evt->data缓冲区，无需拷贝）
-// 		ff_res = f_write(&fp, evt->data, evt->data_len, &bw);
-// 		if (ff_res != FR_OK || bw != evt->data_len) {
-// 			BK_LOGE(TAG, "Write SD fail: res=%d, bw=%d, need=%d", ff_res, bw, evt->data_len);
-// 			f_close(&fp);
-// 			f_mount(NULL, "", 0);
-// 			sd_init_flag = 0;
-// 			return BK_FAIL;
-// 		}
 
-// 		total_written += bw;
+		bk_err_t ret;
+		ret = media_ipc_send(&myIpc, evt->data, evt->data_len, MIPC_CHAN_SEND_FLAG_SYNC);
+		if (ret != BK_OK)
+		{
+			BK_LOGE(TAG, "%s, %d: ipc_send failed\n", __func__, __LINE__);
+		}
 
-// 		BK_LOGI(TAG, "%s, %d-HTTP_EVENT_ON_DATA: Written total-%lu bytes\r\n", __func__, __LINE__, total_written);
-// #endif// (CONFIG_SYS_CPU1)
+		// BK_LOGI(TAG, "%s, %d, length-%d: %s\r\n", __func__, __LINE__, evt->data_len, evt->data);
+
 		break;
 	case HTTP_EVENT_ON_FINISH:
 		// BK_LOGI(TAG, "HTTPS_EVENT_ON_FINISH\r\n");
 		BK_LOGI(TAG, "%s, %d-HTTPS_EVENT_ON_FINISH\r\n", __func__, __LINE__);
-// #if (CONFIG_SYS_CPU1)
-// 		// 下载完成，关闭文件并卸载SD卡
-// 		if (sd_init_flag) {
-// 			f_close(&fp);
-// 			f_mount(NULL, "", 0);
-// 			sd_init_flag = 0;
-// 			BK_LOGI(TAG, "AVI write SD complete! Total: %lu bytes, path: %s", total_written, sd_avi_path);
-// 		}
-// 		memset(avi_filename, 0, sizeof(avi_filename));  // 重置文件名
-// 		total_written = 0;
-// #endif// (CONFIG_SYS_CPU1)
+
 		break;
 	case HTTP_EVENT_DISCONNECTED:
 		// BK_LOGI(TAG, "HTTPS_EVENT_DISCONNECTED\r\n");
@@ -1722,7 +1698,7 @@ int https_test_download_task(bk_http_input_t *input)
 		.cert_pem = input->cert_pem,
 		.event_handler = input->event_handler,
 		//.buffer_size_tx = 2000, /*when is_chunk true, header request need more buffer, default 512*/
-		.buffer_size = 5120
+		.buffer_size = 1024
 	};
 	bk_http_client_handle_t client = bk_http_client_init(&config);
 
@@ -1743,46 +1719,8 @@ int https_test_download_task(bk_http_input_t *input)
 	return err;
 }
 
-// #if (CONFIG_SYS_CPU1)
+
 ////////////////////////////////////////// 处理下载任务 //////////////////////////////////
-// 初始化SD卡并创建文件
-// static bk_err_t sd_avi_file_init(const char *filename)
-// {
-//     // 拼接完整路径（如"/avi_download/test.avi"）
-//     snprintf(sd_avi_path + strlen(sd_avi_path), sizeof(sd_avi_path) - strlen(sd_avi_path), "%s", filename);
-    
-//     // 仅初始化一次SD卡文件系统
-//     if (!sd_init_flag) {
-//         // 挂载SD卡（日志中SD卡已初始化，直接挂载）
-//         ff_res = f_mount(&fs, "", 1);  // 挂载根目录，立即生效
-//         if (ff_res != FR_OK) {
-//             BK_LOGE(TAG, "FatFs mount failed: %d", ff_res);
-//             return BK_FAIL;
-//         }
-//         // 创建下载目录（若不存在）
-//         ff_res = f_mkdir("/avi_download");
-//         if (ff_res != FR_OK && ff_res != FR_EXIST) {
-//             BK_LOGE(TAG, "Create dir failed: %d", ff_res);
-//             f_mount(NULL, "", 0);
-//             return BK_FAIL;
-//         }
-//         sd_init_flag = 1;
-//     }
-
-//     // 打开/创建AVI文件（覆盖已有文件）
-//     ff_res = f_open(&fp, sd_avi_path, FA_WRITE | FA_CREATE_ALWAYS);
-//     if (ff_res != FR_OK) {
-//         BK_LOGE(TAG, "Open file failed: %d", ff_res);
-//         f_mount(NULL, "", 0);
-//         sd_init_flag = 0;
-//         return BK_FAIL;
-//     }
-
-//     total_written = 0;
-//     BK_LOGI(TAG, "SD file init ok: %s", sd_avi_path);
-//     return BK_OK;
-// }
-
 // 从HTTPS URL解析AVI文件名
 static void parse_avi_filename(const char *url, char *filename)
 {
@@ -1834,8 +1772,8 @@ void process_downloads_from_msg(mqtt_res_t *res)
 		.url = download_url,					// 下载地址
 		.path = "/avi_res", 	   				// 指定下载路径
 		.event_handler = https_test_event_cb,  	// 使用已有的事件回调
-		.buffer_size = 5120,					// 设置合适的缓冲区大小
-		.buffer_size_tx = 5120,
+		.buffer_size = 1024,					// 设置合适的缓冲区大小
+		.buffer_size_tx = 1024,
 		.method = HTTP_METHOD_GET              	// 指定GET方法
 	};
 
@@ -1848,45 +1786,6 @@ void process_downloads_from_msg(mqtt_res_t *res)
 	}
 
 }
-
-// void process_downloads_from_msg(cJSON *id, cJSON *download_url) 
-// {
-// 	// 校验下载地址合法性
-//     if (download_url == NULL) {
-//         BK_LOGE(TAG, "download_url is NULL\n");
-//         return;
-//     }
-//     if (!cJSON_IsString(download_url) || download_url->valuestring == NULL) {
-//         BK_LOGE(TAG, "download_url->valuestring is not a valid string\n");
-//         return;
-//     }
-
-// 	// 打印当前下载信息
-// 	BK_LOGI(TAG, "%s, %d: %s\n", __func__, __LINE__, download_url->valuestring);
-
-// 	// 赋值当前资源ID到全局变量
-// 	// g_current_res_id = id->valueint;
-
-// 	// 准备HTTP请求参数
-// 	bk_http_input_t input = {
-// 		.url = download_url->valuestring,		// 下载地址
-// 		.path = "/avi_res", 	   				// 指定下载路径
-// 		.event_handler = https_test_event_cb,  	// 使用已有的事件回调
-// 		.buffer_size = 5120,	//5120,  // 设置合适的缓冲区大小
-// 		.buffer_size_tx = 5120,
-// 		.method = HTTP_METHOD_GET              	// 指定GET方法
-// 	};
-
-// 	// 调用下载接口
-// 	int err = https_test_download_task(&input);
-// 	if (err != 0) {
-// 		BK_LOGE(TAG, "Download failed for item %d, error: %d\n", id->valueint, err);
-// 	} else {
-// 		BK_LOGI(TAG, "Download completed for item %d\n", id->valueint);
-// 	}
-
-// }
 ////////////////////////////////////////////////////////////////////////////////////////
-// #endif // (CONFIG_SYS_CPU1)
 
 #endif

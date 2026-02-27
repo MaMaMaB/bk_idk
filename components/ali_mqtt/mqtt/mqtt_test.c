@@ -28,6 +28,8 @@ int handle_shell_input2(char *inbuf, int in_buf_size, char * outbuf, int out_buf
 #include "bk_ef.h"// MB 20251027
 #include "components/bluetooth/bk_dm_bluetooth_types.h"// MB 20260123
 #include "../../../../components/multimedia/include/media_app.h"// MB 20260205
+#include "media_ipc.h"
+extern meida_ipc_t myIpc;
 
 #define PRODUCT_KEY             "aclsemi"
 #define DEVICE_NAME             "bk7256"
@@ -609,7 +611,7 @@ beken_semaphore_t myMqtt_sem = NULL;
 bool g_myMqtt_wifi_flag = 0;
 bool g_myMqtt_runing = false;
 bool g_myMqtt_resList_publish = false;// 资源列表请求标志
-bool g_myMqtt_init_publish = false;
+bool g_myMqtt_first_response = false;
 
 // 比较函数用于排序
 #if CONFIG_EASY_FLASH
@@ -744,32 +746,10 @@ static void myMqtt_parse_json(void)
             return;
         }
 
-        // // body验证
-        // if (!cJSON_IsObject(body)) {
-        //     log_err("%s, %d: 'body' is not an object\n", __func__, __LINE__);
-        //     cJSON_Delete(root);
-        //     return;
-        // }
-
-        // // 获取volume字段并验证
-        // cJSON *volume_item = cJSON_GetObjectItem(body, "volume");
-        // if (volume_item == NULL || !cJSON_IsNumber(volume_item)) {
-        //     log_err("%s, %d: Invalid or missing 'volume' field\n", __func__, __LINE__);
-        //     cJSON_Delete(root);
-        //     return;
-        // }
-
-        // int volume = volume_item->valueint;
-        // log_info("%s, %d: value - %d\n", __func__, __LINE__, volume);
-
-        // if (volume < 0) { volume = 0; } // 边界保护
-        // else if (volume > 100) { volume = 100; }
-
-        // uint32_t mapped_volume = (uint32_t)((volume / 100.0) * 11 + 0.5);// 线性映射
-        // log_info("%s, %d: mapped value - %u\n", __func__, __LINE__, mapped_volume);
-
-        // extern void volume_set(uint32_t vol);
-        // volume_set(mapped_volume);// 设置音量
+        if(!g_myMqtt_first_response) {
+            g_myMqtt_first_response = true;
+            g_myMqtt_resList_publish = true;// 初始化资源列表请求标志（触发首次发布资源列表请求）
+        }
 
     } else if (!strcmp(msgId->valuestring, "2000102")) {// 资源列表
         log_info("%s, %d: %s - Resource List\n", __func__, __LINE__, msgId->valuestring);
@@ -861,7 +841,6 @@ static void myMqtt_parse_json(void)
             }
             log_info("==================================\n");
 
-// #if (CONFIG_SYS_CPU1)
 #if CONFIG_EASY_FLASH
             // 对比id和version，决定是否下载
             current_id = mqtt_res.id->valueint;
@@ -929,34 +908,41 @@ static void myMqtt_parse_json(void)
                 }
             }
 #endif// CONFIG_EASY_FLASH
-// #endif// (CONFIG_SYS_CPU1)
         }
 
-// #if (CONFIG_SYS_CPU1)
 #if CONFIG_EASY_FLASH
-        log_info("%s, %d \n", __func__, __LINE__);
-        extern void process_downloads_from_msg(mqtt_res_t *res);
-        process_downloads_from_msg(&mqtt_res);// 下载最后一个资源，测试用
+        log_info("%s, %d \n", __func__, __LINE__);// myMqtt_parse_json
 
+        // extern void process_downloads_from_msg(mqtt_res_t *res);
+        // process_downloads_from_msg(&mqtt_res);// 下载最后一个资源，测试用
+
+        char test_char = 'A';
+        bk_err_t ret;
+		ret = media_ipc_send(&myIpc, (void *)&test_char, 1, MIPC_CHAN_SEND_FLAG_SYNC);
+		if (ret != BK_OK)
+		{
+			log_err("%s, %d: ipc_send failed\n", __func__, __LINE__);
+		}
+
+        log_info("%s, %d: %d\n", __func__, __LINE__, used[0]);
         // 清理不再使用的资源（未被标记的项）
-        for (int z = 0; z < EF_MAX_MYMQTT_DATA_NUM; z++) {
-            if (!used[z]) {
-                if (g_ef_myMqtt_res[z].id != 0) {
-                    log_info("ID %d is removed\n", g_ef_myMqtt_res[z].id);
-                }
-                g_ef_myMqtt_res[z].id = 0;// 标记为空闲，0xFF方便后续重新排序
-                memset(g_ef_myMqtt_res[z].version, 0, sizeof(g_ef_myMqtt_res[z].version));
-            }
-        }
+        // for (int z = 0; z < EF_MAX_MYMQTT_DATA_NUM; z++) {
+        //     if (!used[z]) {
+        //         if (g_ef_myMqtt_res[z].id != 0) {
+        //             log_info("ID %d is removed\n", g_ef_myMqtt_res[z].id);
+        //         }
+        //         g_ef_myMqtt_res[z].id = 0;// 标记为空闲，0xFF方便后续重新排序
+        //         memset(g_ef_myMqtt_res[z].version, 0, sizeof(g_ef_myMqtt_res[z].version));
+        //     }
+        // }
 
         // 按ID升序排序
-        qsort(g_ef_myMqtt_res, EF_MAX_MYMQTT_DATA_NUM, sizeof(myMqtt_data_t), compare_by_id);
-        log_info("%s, %d: Resources sorted by ID\n", __func__, __LINE__);
+        // qsort(g_ef_myMqtt_res, EF_MAX_MYMQTT_DATA_NUM, sizeof(myMqtt_data_t), compare_by_id);
+        // log_info("%s, %d: Resources sorted by ID\n", __func__, __LINE__);
 
         // 保存更新后的数据到easyflash
-        myMqtt_easyflash_cmd("write");
+        // myMqtt_easyflash_cmd("write");
 #endif// CONFIG_EASY_FLASH
-// #endif// (CONFIG_SYS_CPU1)
 
     } else if (!strcmp(msgId->valuestring, "2000201")) {// 音量控制（运行过程中单独控制音量）
         log_info("%s, %d: %s - Volume Control (Individually Control Volume During Operation)\n", __func__, __LINE__, msgId->valuestring);
@@ -1092,9 +1078,6 @@ static void myMqtt_topic_handle_thread(void)
         log_err("%s, %d: Memory allocation failed for request_data\n", __func__, __LINE__);
         return;
     }
-
-    // 初始化资源列表请求标志（触发首次发布资源列表请求）
-    g_myMqtt_resList_publish = true;
 
     // MQTT服务（发布请求，获取响应，处理响应）
     while (g_myMqtt_runing)
